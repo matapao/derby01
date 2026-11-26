@@ -5,7 +5,7 @@
 ## Before and after a change
 
 - Read `docs/architecture.md` and the relevant tests before editing. Keep changes focused and preserve unrelated work.
-- Run `npm run verify` before delivery. Report failures and checks you could not run. Server tests need loopback networking; live multiplayer tests additionally need a local zirbel hub.
+- Run `npm run verify` before delivery. Report failures and checks you could not run. Server tests need loopback networking; live multiplayer tests additionally need a host that serves the game with the net module, and its space's member links.
 - Add regression tests for fixed bugs and changed input boundaries. For visual/input changes, also play the affected browser flow; unit tests do not exercise WebGL or device APIs.
 - Keep `README.md` at 50 lines or fewer; put detailed explanations in `docs/`.
 

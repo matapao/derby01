@@ -12,7 +12,7 @@ import type { EffectArguments } from './effect-types.ts';
  * parts come out the same.
  */
 import { newSeed, withSeed } from './seeded.ts';
-import type { Reader, Writer } from '/zirbel-net.js';
+import type { Reader, Writer } from '/.skalet/net.js';
 
 /** The shared effects, by id (part of the wire format: append only). */
 export const FX = {

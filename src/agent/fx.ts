@@ -1,13 +1,13 @@
 /**
  * Reads the host's effect batches (MSG.fx) without the game: the play adapter runs where there is no
  * three.js and no DOM, so it can't use src/net/codecs.ts, which replays effects through the game's
- * own drawing code. This reads the same layouts with zirbel-net's Reader and keeps what an agent
+ * own drawing code. This reads the same layouts with the net module's Reader and keeps what an agent
  * needs to know (who hit whom, points, wrecks, drops, props knocked over) and skips the rest.
  *
  * The layouts must match src/net/codecs.ts exactly: an effect it can't read ends the batch, as it
  * does in replayEffects. test/play.test.ts replays recorded batches to keep the two in step.
  */
-import type { Reader } from '/zirbel-net.js';
+import type { Reader } from '/.skalet/net.js';
 
 const NONE = 255;
 const CAUSES = ['crash', 'wall', 'explosion', 'gun', 'landing', 'prop', 'fire'] as const;

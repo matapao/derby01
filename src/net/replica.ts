@@ -6,7 +6,7 @@ import { gunAt } from '../gameplay/guns.ts';
 import { localDevice } from '../local-device.ts';
 import { sendPour } from './commands.ts';
 import { participantState, resetSeatState } from '../gameplay/participants.ts';
-import type * as ZN from '/zirbel-net.js';
+import type * as ZN from '/.skalet/net.js';
 import { GUN_SEATS, MAX_HP, TEAMS, TURRETS, clamp, damp, setPaintDamage, wrapPi } from '../core.ts';
 import { createCar, refreshOccupantVisuals, syncCarVisual, updatePlayerTag } from '../car.ts';
 import { G } from '../state.ts';
@@ -67,7 +67,7 @@ import { lastSetup, setLastSetup } from './context.ts';
  * its mechanics' jobs are played here and handed to the host when done.
  */
 
-const HOST = 255; // zirbel-net's HOST
+const LEADER = 255; // the net module's LEADER: whoever runs the game for the space now
 let interp: ZN.Interp<Snapshot> | null = null;
 let ctrlClock = 0;
 let timer = 0,
@@ -99,7 +99,7 @@ const MAX_BYTES: Readonly<Record<number, number>> = {
   [MSG.fx]: 16384,
   [MSG.snap]: 4096,
 };
-/** Snapshots stamped further than this from the hub's clock are not the host's real ones. */
+/** Snapshots stamped further than this from the space's clock are not the host's real ones. */
 const SNAP_SKEW_MS = 5000;
 /** A host that speaks another version is ignored until it says hello in this one. */
 let hostOk = true;
@@ -136,7 +136,7 @@ export function replicaStart(): void {
 
 /** Asks the host for everything: a page that reloaded keeps its seat, so the host doesn't hear it join. */
 export function replicaResync(): void {
-  getSession()?.net.send(HOST, MSG.ask, JSON.stringify({ a: 'sync' }));
+  getSession()?.net.send(LEADER, MSG.ask, JSON.stringify({ a: 'sync' }));
 }
 
 /** This screen stops drawing the host's game: it is the host now, or offline. What was heard is kept for a takeover. */
@@ -610,7 +610,7 @@ export function replicaTick(dt: number, draw: boolean): void {
     const z = getSession();
     if (z && frames.length && ctrlClock >= 1 / CONTROLS_PER_SECOND) {
       ctrlClock %= 1 / CONTROLS_PER_SECOND;
-      z.net.stream(HOST, MSG.ctrl, writeControls(z.net.begin(), frames));
+      z.net.stream(LEADER, MSG.ctrl, writeControls(z.net.begin(), frames));
     }
     for (const car of G.cars) lifecycle().carFx(car, dt);
     updateBullets(dt);

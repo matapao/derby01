@@ -121,7 +121,7 @@ export function subscribeCompetition(listener: () => void): () => void {
 }
 export function reportCompetitionMetric(name: AnonymousMetric, value: number): void {
   const net = getSession()?.net;
-  if (!net?.isHost() || !Number.isFinite(value) || value < 0) return;
+  if (!net?.isLeader() || !Number.isFinite(value) || value < 0) return;
   if ('metric' in net && typeof net.metric === 'function') net.metric(name, value);
 }
 export function finishCompetition(): RoundSummary | null {

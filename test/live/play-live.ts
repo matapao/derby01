@@ -1,28 +1,29 @@
 import { skipFirstRunGuide } from './onboarding.ts';
-import { connect } from '../../vendor/zirbel-net/index.ts';
+import { memberLinks, withQuery } from './links.ts';
+import { connect } from '../../vendor/spaces-net/net.js';
 import { launchChrome } from '@zirbel/engineering/browser';
-import { createRequire } from 'node:module';
 /**
- * The play adapter against a real host: a local zirbel hub serving dist/zirbel, the game's page in
- * headless Chrome as the room's host (map 8411, started at once), and the adapter in this process as
- * an ordinary seat over zirbel-net. It drives, steers toward a car, changes seat, aims and fires,
- * clears a jam, and does two mechanic jobs, checking each on the host's own game state. It also
- * records what the host sent, for test/play.test.ts.
+ * The play adapter against a real host: the game's page in headless Chrome as the space's host
+ * (map 8411, started at once), and the adapter in this process as an ordinary seat over the net
+ * module. It drives, steers toward a car, changes seat, aims and fires, clears a jam, and does two
+ * mechanic jobs, checking each on the host's own game state. It also records what the host sent, for
+ * test/play.test.ts.
  *
- *   node tools/build.ts --zirbel && node test/live/play-live.ts [--record test/fixtures/messages.json]
+ *   node tools/build.ts --zirbel && node test/live/play-live.ts <page link> <agent link> [--record test/fixtures/messages.json]
  *
- * Needs a checkout of zirbel.gg next to this one (or ZIRBEL=path) and Chrome. Not run by npm test.
+ * Both links are members' of one space on a host that serves dist/zirbel/derby01 with the net module
+ * (see links.ts): the first for the page, the second for the adapter's connection. Needs Chrome. Not
+ * run by npm test.
  */
-import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import adapter from '../../src/agent/play.ts';
 
-const ZIRBEL = process.env['ZIRBEL'] ?? join(import.meta.dirname, '../../../zirbel.gg');
-
-const PORT = Number(process.env['PORT'] ?? 7811);
-const ROOM = 'AGENTS' + Math.floor(Math.random() * 10000);
+const [PAGE, AGENT] = memberLinks(
+  2,
+  "node test/live/play-live.ts <page link> <agent link> [--record file]: two members of one space, on the game's page",
+) as [string, string];
 const RECORD = process.argv.includes('--record') ? process.argv[process.argv.indexOf('--record') + 1]! : '';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const results: [string, boolean, string][] = [];
@@ -31,55 +32,6 @@ const check = (name: string, ok: boolean, note = ''): void => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${note ? ': ' + note : ''}`);
 };
 
-// Match the shipped game's vendored SDK and keep the fixture independent of a built hub shell.
-const work = mkdtempSync(join(tmpdir(), 'zplaynet-'));
-writeFileSync(join(work, 'index.html'), '<!doctype html><title>Derby live fixture</title>');
-const netFile = join(work, 'zirbel-net.js');
-await (
-  await import('esbuild')
-).build({
-  entryPoints: [join(import.meta.dirname, '../../vendor/zirbel-net/index.ts')],
-  outfile: netFile,
-  bundle: true,
-  format: 'esm',
-  target: 'es2022',
-  minify: true,
-  logLevel: 'warning',
-});
-const hub = spawn(
-  process.execPath,
-  [
-    createRequire(join(ZIRBEL, 'package.json')).resolve('@zirbel/hub/cli'),
-    '--games',
-    join(import.meta.dirname, '../../dist/zirbel'),
-    '--port',
-    String(PORT),
-    '--allow',
-    'any',
-    '--host',
-    '127.0.0.1',
-    '--net',
-    netFile,
-    '--lobby',
-    work,
-    '--host-grace',
-    '120000',
-    '--grace',
-    '180000',
-  ],
-  { stdio: ['ignore', 'pipe', 'pipe'] },
-);
-await new Promise<void>((ok, fail) => {
-  const t = setTimeout(() => fail(new Error('the hub did not start')), 30000);
-  const look = (d: Buffer) => {
-    if (/listening on/.test(String(d))) {
-      clearTimeout(t);
-      ok();
-    }
-  };
-  hub.stdout.on('data', look);
-  hub.stderr.on('data', look);
-});
 const chrome = await launchChrome({
   profile: mkdtempSync(join(tmpdir(), 'zplay-')),
   headless: true,
@@ -98,9 +50,7 @@ const log: { t: number; from: number; type: number; reliable: boolean; b64: stri
 try {
   const A = await chrome.open('about:blank');
   await A.send('Page.bringToFront');
-  await A.send('Page.navigate', {
-    url: `http://127.0.0.1:${PORT}/derby01/@0.1.0/index.html?room=${ROOM}&map=8411&autostart=1&debug`,
-  });
+  await A.send('Page.navigate', { url: withQuery(PAGE, 'map=8411&autostart=1&debug') });
   await A.waitFor(
     "window.derby && derby.net.role === 'host' && ['countdown','playing'].includes(derby.G.state)",
     600000,
@@ -116,8 +66,8 @@ try {
   const B = await chrome.open('about:blank');
   await B.send('Page.bringToFront');
 
-  // the agent: an ordinary seat in the room
-  net = connect({ url: `ws://127.0.0.1:${PORT}/mp`, game: 'derby01', room: ROOM, storage: null });
+  // the agent: an ordinary seat in the space
+  net = connect({ link: AGENT });
   const t0 = performance.now();
   let snaps = 0,
     fxBatches = 0;
@@ -345,11 +295,10 @@ try {
   session?.stop();
   net?.close();
   if (RECORD) {
-    writeFileSync(RECORD, JSON.stringify({ room: ROOM, seat: net?.id ?? 0, messages: log }));
+    writeFileSync(RECORD, JSON.stringify({ room: 'space', seat: net?.id ?? 0, messages: log }));
     console.log('recorded', log.length, 'messages to', RECORD);
   }
   await chrome.close().catch(() => {});
-  hub.kill();
 }
 const failed = results.filter(([, ok]) => !ok);
 console.log(`\n${results.length - failed.length} of ${results.length} passed`);

@@ -23,7 +23,7 @@ npm run format             # format maintained files
 ```
 
 Tune rules in `data/` and update schemas alongside changes. Read [AGENTS.md](AGENTS.md) first.
-Browser and network scenarios under `test/live/` require a running game and local Zirbel hub.
+Browser and network scenarios under `test/live/` need a running game; the network ones a space's links.
 
 ## Docs
 

@@ -5,7 +5,7 @@ import { currentCompetitionSummary, recordCompetitionFuel } from '../competition
 import { gunAt, isGunSeat } from '../gameplay/guns.ts';
 import { crew, sendCrew, resetCrew } from './crew.ts';
 import * as THREE from 'three';
-import type * as ZN from '/zirbel-net.js';
+import type * as ZN from '/.skalet/net.js';
 import { damp } from '../core.ts';
 import { refreshOccupantVisuals, updatePlayerTag } from '../car.ts';
 import { G } from '../state.ts';
@@ -56,7 +56,7 @@ import type { Setup } from '../setup.ts';
  */
 
 const roundMetrics = new RoundMetrics();
-const ALL = 0; // zirbel-net's ALL
+const ALL = 0; // the net module's ALL: every other member
 let fx: ZN.Writer | null = null;
 let snapClock = 0;
 const lastDetail = new Map<number, { json: string; at: number }>();
@@ -416,8 +416,8 @@ export function hostTickBegin(): void {
 /** After it: the effects, the snapshot when one is due, details that changed, and the score. */
 export function hostTickEnd(dt: number): void {
   const s = getSession();
-  if (s?.net.isHost()) {
-    // Older standalone SDKs have no metrics channel. Never send results as player messages.
+  if (s?.net.isLeader()) {
+    // A connection without a metrics channel (the net module has none) reports nothing. Never send results as player messages.
     const port: object = s.net;
     if ('metric' in port && typeof port.metric === 'function') {
       const metric = port.metric.bind(port) as (
@@ -590,7 +590,7 @@ export function hostStop(): void {
   if (G.state !== 'menu') lifecycle().toMenu();
 }
 
-/** The hub ended the session: the others' seats go to bots, and the round goes on, offline. */
+/** The space ended for this screen: the others' seats go to bots, and the round goes on, offline. */
 export function hostLost(): void {
   for (const h of G.remotes) {
     const car = h.car;

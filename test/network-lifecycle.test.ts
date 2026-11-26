@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRoleTransitions, routeRoomMessage, whenActive } from '../src/net/router.ts';
+import { createRoleTransitions, routeRoomMessage, spaceToJoin, whenActive } from '../src/net/router.ts';
 import { requiredBinding } from '../src/gameplay/binding.ts';
 import { createPlayerCommands, type IndexedRequest } from '../src/gameplay/player-commands.ts';
 import { MSG } from '../src/net/protocol.ts';
@@ -143,4 +143,17 @@ test('composition bindings fail before boot and cannot be silently replaced', ()
   assert.equal(binding.get(), first);
   assert.throws(() => binding.bind({ pause() {} }), /already bound/);
   assert.equal(binding.get(), first);
+});
+
+test("a framed page joins its parent's space, a page of its own the space its address names, else none", () => {
+  assert.deepEqual(spaceToJoin(true, ''), { via: 'parent' });
+  assert.deepEqual(
+    spaceToJoin(true, '#skalet.space=0123456789ab'),
+    { via: 'parent' },
+    'a frame never reads a link',
+  );
+  assert.deepEqual(spaceToJoin(false, '#skalet.space=0123456789ab&skalet.ticket=t'), {});
+  assert.deepEqual(spaceToJoin(false, '#other=1&skalet.space=0123456789ab'), {});
+  assert.equal(spaceToJoin(false, ''), null, 'no space: offline');
+  assert.equal(spaceToJoin(false, '#debug'), null);
 });

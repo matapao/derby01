@@ -1,48 +1,23 @@
 /** Actual WebGL damage, replica detail and fresh-round takeover. Build with npm run zirbel first. */
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { mkdtempSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build } from 'esbuild';
 import { launchChrome, type Chrome, type Page } from '@zirbel/engineering/browser';
+import { memberLinks, withQuery } from './links.ts';
 import { skipFirstRunGuide } from './onboarding.ts';
 import { BODY_PANELS, type BodyworkState } from '../../src/gameplay/body-damage.ts';
 import type { Direction } from '../../src/gameplay/input.ts';
 
-const ROOT = join(import.meta.dirname, '../..');
-const ZIRBEL = process.env['ZIRBEL'] ?? join(ROOT, '../zirbel.gg');
+// node test/live/body-damage.ts <link A> <link B>: two members of one space on a host that serves
+// dist/zirbel/derby01 with the net module (see links.ts).
+const [LINK_A, LINK_B] = memberLinks(
+  2,
+  "node test/live/body-damage.ts <link A> <link B>: two members of one space, on the game's page",
+) as [string, string];
 const WORK = mkdtempSync(join(tmpdir(), 'derby-body-'));
 const OUTPUT = process.env['ARTIFACT_DIR'] ?? WORK;
 mkdirSync(OUTPUT, { recursive: true });
-const { createHub } = (await import(createRequire(join(ZIRBEL, 'package.json')).resolve('@zirbel/hub'))) as {
-  createHub(options: Record<string, unknown>): {
-    listen(): Promise<void>;
-    close(): Promise<void>;
-    port: number;
-  };
-};
-const net = join(WORK, 'zirbel-net.js');
-await build({
-  entryPoints: [join(ROOT, 'vendor/zirbel-net/index.ts')],
-  outfile: net,
-  bundle: true,
-  format: 'esm',
-  target: 'es2022',
-  minify: true,
-  logLevel: 'warning',
-});
-const hub = createHub({
-  port: Number(process.env['PORT'] ?? 7797),
-  host: '127.0.0.1',
-  allow: 'any',
-  quiet: true,
-  grace: 30000,
-  hostGrace: 15000,
-  games: [{ dir: join(ROOT, 'dist/zirbel'), kind: 'local' }],
-  net,
-  lobby: WORK,
-});
 const flags = [
   ...(process.platform === 'darwin'
     ? ['--use-angle=metal']
@@ -331,10 +306,6 @@ async function mechanicRepairs(host: Page, replica: Page): Promise<void> {
 }
 
 try {
-  await hub.listen();
-  const version = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string })
-    .version;
-  const url = `http://127.0.0.1:${hub.port}/derby01/@${version}/?room=BODY${Date.now()}&debug&test`;
   for (const [width, height] of [
     [1280, 720],
     [640, 360],
@@ -353,10 +324,10 @@ try {
   const first = browsers[0],
     second = browsers[1];
   assert(first && second);
-  const A = await first.open(url);
+  const A = await first.open(withQuery(LINK_A, 'debug&test'));
   await wait(A, "window.derby && derby.G.state === 'menu' && derby.net.role === 'host'");
   await skipFirstRunGuide(A);
-  const B = await second.open(url);
+  const B = await second.open(withQuery(LINK_B, 'debug&test'));
   await wait(B, "window.derby && derby.net.role === 'replica'");
   await skipFirstRunGuide(B);
   await A.click('#startBtn');
@@ -496,6 +467,5 @@ try {
   console.log(`PASS: fresh-round takeover, menu/restart, no browser errors. Proof images: ${OUTPUT}`);
 } finally {
   await Promise.allSettled(browsers.map((browser) => browser.close()));
-  await hub.close();
 }
 process.exit(0);

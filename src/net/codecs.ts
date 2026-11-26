@@ -37,7 +37,7 @@ import {
 import { knockOver } from '../breakables.ts';
 import { placeDrop, takeDrop } from '../drops.ts';
 import { defineEffect, FX } from './effects.ts';
-import type { Reader, Writer } from '/zirbel-net.js';
+import type { Reader, Writer } from '/.skalet/net.js';
 
 interface Vec {
   x: number;

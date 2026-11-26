@@ -1,90 +1,25 @@
 import { skipFirstRunGuide } from './onboarding.ts';
-import { BLOCKS } from '../../src/data.ts';
+import { memberLinks, withQuery } from './links.ts';
+import { playerTag } from '../../src/net/protocol.ts';
 import { launchChrome, type Page } from '@zirbel/engineering/browser';
-import { createRequire } from 'node:module';
 /**
- * derby01 on two screens through a local zirbel hub that also serves one revision of the data, r1
- * (car hp 80, a 5.5 s countdown, team 1 called Scarlet). Host A and replica B play a round on the
- * built data; B drives; then r1 lands for the room mid-round: that round goes on as it started, the
- * next is played with r1 on both screens. Effects reach the replica; when A leaves, B takes over.
+ * derby01 on two screens in one space. Host A and replica B play a round on the built data; B
+ * drives; effects reach the replica; the next round is built the same on both screens; when A
+ * leaves, B takes over.
  *
- *   node tools/build.ts --zirbel && node test/live/two-screens.ts
+ *   node tools/build.ts --zirbel && node test/live/two-screens.ts <link A> <link B>
  *
- * Needs a checkout of zirbel.gg next to this one (or ZIRBEL=path) and Chrome. Not run by npm test.
+ * Each link is a member's: the game's page on a host that serves dist/zirbel/derby01 with the net
+ * module, with that member's ticket in its fragment (see links.ts). Needs Chrome. Not run by npm test.
  */
-import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { build } from 'esbuild';
 
-const ZIRBEL = process.env['ZIRBEL'] ?? join(import.meta.dirname, '../../../zirbel.gg');
-const ROOT = join(import.meta.dirname, '../..');
-const { createHub } = (await import(createRequire(join(ZIRBEL, 'package.json')).resolve('@zirbel/hub'))) as {
-  createHub: (o: Record<string, unknown>) => {
-    listen(): Promise<void>;
-    close(): Promise<void>;
-    port: number;
-    setRevision(game: string, room: string, rev: { id: string; base: string; engine: boolean }): void;
-  };
-};
-
-const WORK = mkdtempSync(join(tmpdir(), 'derby-two-'));
-const GAME = 'derby01',
-  GAMES = join(ROOT, 'dist/zirbel'),
-  INSTALLED = join(GAMES, GAME);
-// Serve the same vendored public net SDK as the game's browser build.
-const NET = join(WORK, 'zirbel-net.js');
-await build({
-  entryPoints: [join(import.meta.dirname, '../../vendor/zirbel-net/index.ts')],
-  outfile: NET,
-  bundle: true,
-  format: 'esm',
-  target: 'es2022',
-  minify: true,
-  logLevel: 'warning',
-});
-// revision r1: three blocks changed
-const REV = join(WORK, 'r1');
-mkdirSync(join(REV, 'data'), { recursive: true });
-const block = (id: string) => JSON.parse(readFileSync(join(ROOT, 'data', `${id}.json`), 'utf8'));
-writeFileSync(join(REV, 'data/car.json'), JSON.stringify({ ...block('car'), hp: 80 }));
-writeFileSync(join(REV, 'data/rounds.json'), JSON.stringify({ ...block('rounds'), countdown: 5.5 }));
-const teams = block('teams');
-teams.teams[0].name = 'Scarlet';
-writeFileSync(join(REV, 'data/teams.json'), JSON.stringify(teams));
-
-const fileOf = (p: string) => {
-  try {
-    const s = statSync(p);
-    return s.isFile() ? { path: p, size: s.size, mtimeMs: s.mtimeMs, immutable: true } : null;
-  } catch {
-    return null;
-  }
-};
-const hub = createHub({
-  // a page that stalls (software GL on a busy machine) keeps its seat and the host's role meanwhile
-  port: Number(process.env['PORT'] ?? 7796),
-  host: '127.0.0.1',
-  allow: 'any',
-  quiet: !process.env['HUB_LOG'],
-  grace: 180000,
-  hostGrace: 120000,
-  games: [{ dir: GAMES, kind: 'local' }],
-  net: NET,
-  lobby: WORK,
-  revisions: {
-    async file(game: string, rev: string, path: string) {
-      if (game !== GAME || rev !== 'r1') return null;
-      const p = path === '' || path.endsWith('/') ? path + 'index.html' : path;
-      return (p.startsWith('data/') && fileOf(join(REV, p))) || fileOf(join(INSTALLED, p));
-    },
-    start: () => null,
-    engine: async () => null,
-  },
-});
-await hub.listen();
-const ROOM = 'DERBY' + Math.floor(Math.random() * 10000);
-const URL_ = `http://127.0.0.1:${hub.port}/${GAME}/@${JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version}/?room=${ROOM}&debug`;
+const [LINK_A, LINK_B] = memberLinks(
+  2,
+  "node test/live/two-screens.ts <link A> <link B>: two members of one space, on the game's page",
+) as [string, string];
 const flags = [
   ...(process.platform === 'darwin'
     ? ['--use-angle=metal']
@@ -124,18 +59,18 @@ const check = (what: string, ok: boolean, note = '') => {
 try {
   const A = await ca.open('about:blank');
   await A.send('Page.bringToFront');
-  await A.send('Page.navigate', { url: URL_ });
+  await A.send('Page.navigate', { url: withQuery(LINK_A, 'debug') });
   await A.waitFor("window.derby && derby.G.state === 'menu'", 900000);
   await skipFirstRunGuide(A);
   console.log(at(), 'A', JSON.stringify(await state(A)));
   const B = await cb.open('about:blank');
   await B.send('Page.bringToFront');
-  await B.send('Page.navigate', { url: URL_ });
+  await B.send('Page.navigate', { url: withQuery(LINK_B, 'debug') });
   await B.waitFor("window.derby && ['host', 'replica'].includes(derby.net.role)", 900000);
   await skipFirstRunGuide(B);
   console.log(at(), 'B', JSON.stringify(await state(B)));
   await sleep(1500);
-  // on a busy machine the first screen can stall long enough for the hub to hand the host's role to
+  // on a busy machine the first screen can stall long enough for the space to hand the host's role to
   // the second: so which is which is read, not assumed
   const host0 = (await state(A)).role === 'host' ? A : B;
   if ((await state(host0)).state === 'menu') await host0.click('#startBtn').catch(() => {});
@@ -165,7 +100,7 @@ try {
   // the replica's driver: W for three seconds of the host's game (with software GL on a busy machine a
   // screen may draw only a frame or two a second, so the time is the game's, not the wall clock's)
   const mine = Number(String(r1.humans[0]).split('@')[1]?.split('/')[0] ?? 1);
-  // nobody chooses a name: the hub names the screens' seats, and both screens show each player the same
+  // nobody chooses a name: a seat is called after its member's number, and both screens show each player the same
   const nameOf = (s: { humans: string[] }) => String(s.humans[0]).split('@')[0];
   const crewOf = (p: Page, car: number) =>
     p.evaluate<string>(
@@ -173,18 +108,20 @@ try {
     );
   const carOf = (s: { humans: string[] }) => Number(String(s.humans[0]).split('@')[1]?.split('/')[0] ?? 0);
   check(
-    'the hub names the two screens Player One and Player Two',
-    [nameOf(h1), nameOf(r1)].sort().join() === 'Player One,Player Two',
+    "the two screens' seats are counted, Player and a number in words, each its own",
+    /^Player [A-Z]/.test(nameOf(h1) ?? '') &&
+      /^Player [A-Z]/.test(nameOf(r1) ?? '') &&
+      nameOf(h1) !== nameOf(r1),
     `${nameOf(h1)} hosts, ${nameOf(r1)} draws`,
   );
   const tag = (n: string | undefined) => {
-    if (n === undefined) throw new Error('Hub participant has no name');
-    return n.replace(/^Player One$/, 'P1').replace(/^Player Two$/, 'P2');
+    if (n === undefined) throw new Error('A player has no name');
+    return playerTag(n, 0);
   };
   const seenOnHost = await crewOf(H, carOf(r1)),
     seenOnReplica = await crewOf(R, carOf(h1));
   check(
-    "each screen shows the other player by the hub's name, and the tag over the car short",
+    "each screen shows the other player by the seat's name, and the tag over the car short",
     seenOnHost.includes(JSON.stringify([nameOf(r1), tag(nameOf(r1))])) &&
       seenOnReplica.includes(JSON.stringify([nameOf(h1), tag(nameOf(h1))])),
     `host sees ${seenOnHost}, replica sees ${seenOnReplica}`,
@@ -226,20 +163,12 @@ try {
     (s1 - s0) / Math.max(0.1, g1 - g0) > 10,
     `${s1 - s0} in ${(g1 - g0).toFixed(1)} s of the game`,
   );
-  // a revision lands mid-round
-  hub.setRevision(GAME, ROOM, { id: 'r1', base: `/${GAME}/@r1/`, engine: false });
   await sleep(4000);
   const h2 = await state(H),
     r2 = await state(R);
-  check(
-    'the round in play goes on with the data it started with',
-    h2.round === h1.round && h2.rev === '' && h2.hp === 100 && r2.rev === '',
-  );
+  check('the round goes on', h2.round === h1.round && r2.round === h1.round);
   check('effects reach the replica', r2.fx > 0, `${r2.fx} batches`);
-  // Readiness is observed: a loaded host may take longer than a fixed sleep to fetch every block.
-  const revisionReady = `new Set(performance.getEntriesByType('resource').filter(entry => entry.name.includes('/@r1/data/')).map(entry => entry.name.split('?')[0])).size === ${BLOCKS.length}`;
-  await Promise.all([H.waitFor(revisionReady, 180000), R.waitFor(revisionReady, 180000)]);
-  // the next round
+  // the next round, with the data every screen was built with
   await H.evaluate('derby.startRound()');
   await R.waitFor(`derby.G.round > ${h1.round} && ['countdown', 'playing'].includes(derby.G.state)`, 120000);
   await sleep(1000);
@@ -247,21 +176,10 @@ try {
     r3 = await state(R);
   console.log(at(), 'round 2\n  host', JSON.stringify(h3), '\n  replica', JSON.stringify(r3));
   check(
-    'the host plays round 2 with r1',
-    h3.rev === 'r1' && h3.hp === 80 && h3.maxHp === 80 && h3.countdown === 5.5 && h3.team0 === 'Scarlet',
+    'the replica builds round 2 as the host does',
+    r3.round === h3.round && r3.cars === h3.cars && h3.rev === '' && r3.rev === '' && r3.hp === h3.hp,
   );
-  check(
-    'the replica built round 2 with r1',
-    r3.rev === 'r1' && r3.hp === 80 && r3.countdown === 5.5 && r3.team0 === 'Scarlet',
-  );
-  check(
-    "the replica's screen says Scarlet",
-    await R.waitFor('/scarlet/i.test(document.body.innerText)', 60000).then(
-      () => true,
-      () => false,
-    ),
-  );
-  // the host leaves: the other screen takes over, and goes on with r1
+  // the host leaves: the other screen takes over
   const hostErrors = errors(H);
   await hostChrome.close();
   await R.waitFor(
@@ -271,13 +189,12 @@ try {
   await sleep(2000);
   const r4 = await state(R);
   console.log(at(), 'after the takeover', JSON.stringify(r4));
-  check('the other screen takes over and goes on with r1', r4.role === 'host' && r4.rev === 'r1');
+  check('the other screen takes over', r4.role === 'host' && ['countdown', 'playing'].includes(r4.state));
   check('no errors on the host', hostErrors.length === 0, hostErrors.slice(0, 4).join(' | '));
   check('no errors on the replica', errors(R).length === 0, errors(R).slice(0, 4).join(' | '));
 } finally {
   await ca.close().catch(() => {});
   await cb.close().catch(() => {});
-  await hub.close().catch(() => {});
 }
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

@@ -1,11 +1,9 @@
-import { createRoleTransitions, routeRoomMessage, whenActive } from './router.ts';
-import type * as ZN from '/zirbel-net.js';
+import { createRoleTransitions, routeRoomMessage, spaceToJoin, whenActive } from './router.ts';
+import type * as ZN from '/.skalet/net.js';
 import { setRole, currentRole } from './role.ts';
 import {} from './protocol.ts';
-import { session, setSession, setPendingRevision, takeRevision } from './context.ts';
+import { session, setSession } from './context.ts';
 import { lifecycle } from '../lifecycle.ts';
-import { G } from '../state.ts';
-import { prefetchRevision, useRevision } from '../data.ts';
 import {
   hostAsk,
   hostControls,
@@ -18,35 +16,12 @@ import {
 } from './host.ts';
 import { replicaMessage, replicaResync, replicaStart, replicaStop, replicaLinkDown } from './replica.ts';
 /**
- * derby01 on zirbel: connecting, who runs the game, and handing messages to the host's or the
- * replica's side. Without a zirbel host (the plain web build) startNet() leaves the game offline,
- * as it always was. zirbel-net comes from the host at run time (/zirbel-net.js); it isn't bundled.
+ * derby01 in a space: connecting, who runs the game, and handing messages to the host's or the
+ * replica's side. Without a host that serves the net module (the plain web build) startNet() leaves
+ * the game offline, as it always was. The net module comes from the host at run time
+ * (/.skalet/net.js); it isn't bundled. The host's part is the space's leader's.
  */
-type ZirbelNet = typeof ZN;
-
-// A newer revision of the game landed for this room. New code: this page reloads at the revision's
-// address, keeping its seat. New data: read now, played from the next round (straight away on the
-// setup screen); the other screens load what the host's round message names.
-function onRevision(rev: ZN.Revision): void {
-  if (rev.engine) {
-    location.assign(rev.base + location.search);
-    return;
-  }
-  if (!session) return;
-  setPendingRevision(rev.id);
-  const activeSession = session;
-  void prefetchRevision(activeSession.net, rev.id).then(
-    whenActive(
-      () => session === activeSession,
-      () => {
-        if (currentRole() !== 'replica' && G.state === 'menu') {
-          takeRevision();
-          lifecycle().renderSetup();
-        }
-      },
-    ),
-  );
-}
+type NetModule = typeof ZN;
 
 const status = (text: string): void => {
   const el = document.getElementById('netStatus');
@@ -56,19 +31,21 @@ const status = (text: string): void => {
   }
 };
 
-/** Connects when a zirbel host serves the game; resolves when this screen knows its part. */
+/** Connects when a host serves the game in a space; resolves when this screen knows its part. */
 export async function startNet(): Promise<void> {
-  // A plain web build plays offline: it never asks the site for /zirbel-net.js (there, that could be anything).
+  // A plain web build plays offline: it never asks the site for /.skalet/net.js (there, that could be anything).
   if (!__ZIRBEL__) return;
-  let zn: ZirbelNet;
+  const join = spaceToJoin(window.parent !== window, location.hash);
+  if (!join) return; // no space: offline
+  let zn: NetModule;
   try {
-    zn = (await import('/zirbel-net.js')) as ZirbelNet;
+    zn = (await import('/.skalet/net.js')) as NetModule;
   } catch {
-    return; // no zirbel host: offline
+    return; // no host's net module: offline
   }
-  const net = zn.connect({ ...zn.launchParams(), loopback: false });
-  // Served by a zirbel host, so the room is there: give a slow link time rather than playing alone.
-  // A page that reloads gets its seat back: that's "resume", not "open".
+  const net = zn.connect({ ...join, loopback: false });
+  // Served by a host in a space, so the space is there: give a slow link time rather than playing alone.
+  // A link that drops and comes back keeps the member: that's "resume", not "open".
   status('Connecting…');
   const opened = await new Promise<boolean>((done) => {
     const t = setTimeout(() => done(false), 30000);
@@ -84,9 +61,10 @@ export async function startNet(): Promise<void> {
     });
   });
   status('');
-  if (!opened) {
+  // A space in the page itself (no network) has nobody else in it: this screen plays offline.
+  if (!opened || net.space?.local) {
     net.close();
-    return; // the room never answered: offline
+    return; // the space never answered: offline
   }
   setSession({ zn, net });
   const roles = createRoleTransitions({
@@ -103,32 +81,18 @@ export async function startNet(): Promise<void> {
   });
   const active = () => session?.net === net;
 
-  // the data this room plays, read before this screen takes part (the round messages name it too)
-  net.on('revision', whenActive(active, onRevision));
-  if (net.revision?.id) {
-    status("Loading the room's revision…");
-    await useRevision(net, net.revision.id);
-    status('');
-    if (net.closed || !active()) {
-      if (active()) {
-        setSession(null);
-        roles.disconnected();
-      }
-      return;
-    }
-  }
-  // a later "open" means the old seat was lost and this is a new one: find out our part again
+  // a later "open" means the old member was lost and this is a new one: find out our part again
   net.on(
     'open',
     whenActive(active, () => {
       status('');
-      roles.decide(net.isHost());
+      roles.decide(net.isLeader());
       if (currentRole() === 'replica') replicaResync();
     }),
   );
   net.on(
-    'host',
-    whenActive(active, () => roles.decide(net.isHost())),
+    'leader',
+    whenActive(active, () => roles.decide(net.isLeader())),
   );
   net.on(
     'peer',
@@ -158,10 +122,10 @@ export async function startNet(): Promise<void> {
       else if (currentRole() === 'replica') replicaResync();
     }),
   );
-  // the hub ended the session (the room is full, or it stopped): this screen goes on alone
+  // the space ended for this screen (it is full, refused it, or closed): this screen goes on alone
   net.on(
     'close',
-    whenActive(active, (_code, message) => {
+    whenActive(active, (_reason, message) => {
       status(message ? `Disconnected: ${message}` : 'Disconnected');
       setSession(null);
       roles.disconnected();
@@ -170,8 +134,8 @@ export async function startNet(): Promise<void> {
   net.on(
     'message',
     whenActive(active, (from, type, r) => {
-      routeRoomMessage(currentRole(), from, net.hostId, type, r, { hostControls, hostAsk, replicaMessage });
+      routeRoomMessage(currentRole(), from, net.leaderId, type, r, { hostControls, hostAsk, replicaMessage });
     }),
   );
-  roles.decide(net.isHost());
+  roles.decide(net.isLeader());
 }

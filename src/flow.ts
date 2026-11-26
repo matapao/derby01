@@ -121,7 +121,7 @@ import { withSeed } from './net/seeded.ts';
 import { currentRole, isNetHost, isReplica } from './net/role.ts';
 import { peerOfSlot } from './net/protocol.ts';
 import { startNet } from './net/session.ts';
-import { getSession, mySeat, nameOf, peerSeats, seatName, takeRevision } from './net/context.ts';
+import { getSession, mySeat, nameOf, peerSeats, seatName } from './net/context.ts';
 import { D, dataRevision } from './data.ts';
 import {
   driveRemote,
@@ -585,8 +585,6 @@ export function startGame(keepScore = false, from = setup) {
 
 export function startRound() {
   clearArena();
-  // a newer revision of the data that landed during the last round is played from this one on
-  takeRevision();
   buildMap(G.cfg.mapSeed, G.cfg.cars.length);
   G.round++;
   G.cars = placeCars(G.cfg.cars);
@@ -980,7 +978,7 @@ export async function boot(): Promise<void> {
   }
   if (q.has('debug')) exposeForTinkering(); // ?debug: window.derby, for the console and the tests
   bindMenu();
-  await startNet(); // on a zirbel host: online, as the room's host or as one of the other screens
+  await startNet(); // in a host's space: online, as the room's host or as one of the other screens
   $('#loading').classList.add('hidden');
   if (isReplica()) {
     /* the host's setup shows until its round starts */

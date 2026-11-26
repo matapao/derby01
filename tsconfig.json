@@ -6,7 +6,7 @@
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "paths": {
-      "/zirbel-net.js": ["./vendor/zirbel-net/index.ts"]
+      "/.skalet/net.js": ["./vendor/spaces-net/net.d.ts"]
     },
     "strict": true
   },

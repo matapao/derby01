@@ -59,6 +59,18 @@ export function routeRoomMessage<T>(
     else if (type === MSG.ask) handlers.hostAsk(from, message);
   } else if (role === 'replica' && from === host) handlers.replicaMessage(type, message);
 }
+/**
+ * Where a screen's space is, as the net module's connect() takes it. A host runs the game's page in a
+ * sandboxed frame, which joins the space its parent page shares with it; a page of its own joins the
+ * space its address names (#skalet.space=…). null: no space, so the screen plays offline.
+ */
+export function spaceToJoin(
+  framed: boolean,
+  hash: string,
+): { readonly via: 'parent' } | Record<string, never> | null {
+  if (framed) return { via: 'parent' };
+  return /[#&]skalet\.space=/.test(hash) ? {} : null;
+}
 /** Old connection callbacks must not change a replacement session. */
 export function whenActive<A extends unknown[]>(
   active: () => boolean,

@@ -46,7 +46,7 @@ test('competition adapter preserves shot identity, emits anonymous host metrics 
   const emitted: unknown[][] = [];
   setSession({
     net: {
-      isHost: () => true,
+      isLeader: () => true,
       metric: (...args: unknown[]) => {
         emitted.push(args);
       },

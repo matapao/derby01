@@ -1,6 +1,6 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { Reader, Writer } from '../vendor/zirbel-net/codec.ts';
+import { Reader, Writer } from '../vendor/spaces-net/net.js';
 import { defineEffect, FX, recordInto, recorded, replayEffects, share } from '../src/net/effects.ts';
 import { withSeed } from '../src/net/seeded.ts';
 

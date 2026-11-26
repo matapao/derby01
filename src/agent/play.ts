@@ -10,7 +10,7 @@
  * out from data/mechanic.json); fuel is poured at the can's rate; a jam takes as long to clear as
  * pressing its directions does. Actions hold until replaced or until their for_ms runs out.
  */
-import type { GameNet, Reader } from '/zirbel-net.js';
+import type { Connection, Reader } from '/.skalet/net.js';
 import {
   createBodyworkState,
   decodeBodyworkDetail,
@@ -31,6 +31,7 @@ import {
   asSeatTaker,
   parseJson,
   playerName,
+  seatLabel,
   type SeatTaker,
 } from '../net/protocol.ts';
 import {
@@ -59,7 +60,7 @@ import rounds from '../../data/rounds.json' with { type: 'json' };
 import teams from '../../data/teams.json' with { type: 'json' };
 import town from '../../data/town.json' with { type: 'json' };
 
-const HOST = 255; // zirbel-net's HOST
+const LEADER = 255; // the net module's LEADER: whoever runs the game for the space now
 const SEATS = ['driver', 'hood', 'trunk', 'mechanic'] as const;
 type Seat = (typeof SEATS)[number];
 const RUNNING = new Set(['countdown', 'playing', 'over']);
@@ -104,7 +105,7 @@ const MAX_BYTES: Readonly<Record<number, number>> = {
   [MSG.fx]: 16384,
   [MSG.snap]: 4096,
 };
-/** Snapshots stamped further than this from the hub's clock are not the host's real ones. */
+/** Snapshots stamped further than this from the space's clock are not the host's real ones. */
 const SNAP_SKEW_MS = 5000;
 /** The host takes a finished job at most every 1.5 s, and a seat change every 0.4 s: stay clear of both. */
 const FIX_GAP_MS = 1600,
@@ -362,13 +363,13 @@ const compass = (yaw: number): number => ((Math.round(180 - (yaw * 180) / Math.P
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
 export class PlaySession {
-  private readonly net: GameNet;
-  /** What the hub calls each seat in the room, as the platform tells this agent's seat. */
+  private readonly net: Connection;
+  /** What each seat in the room is called, as the platform tells this agent's seat. */
   private readonly names: () => Record<number, string>;
   private blocks: Blocks;
   private readonly timer: ReturnType<typeof setInterval>;
   private readonly onMessage: (from: number, type: number, r: Reader) => void;
-  private readonly onHost: () => void;
+  private readonly onLeader: () => void;
   private error = '';
   private stopped = false;
   private hello = false;
@@ -404,15 +405,15 @@ export class PlaySession {
   private events: Record<string, unknown>[] = [];
   private last = performance.now();
 
-  constructor(net: GameNet, data?: Partial<Blocks>, me?: Me) {
+  constructor(net: Connection, data?: Partial<Blocks>, me?: Me) {
     this.net = net;
     this.names = () => me?.names?.() ?? {};
     this.blocks = { ...BUNDLED, ...data };
     this.onMessage = (from, type, r) => {
-      if (from === this.net.hostId) this.message(type, r);
+      if (from === this.net.leaderId) this.message(type, r);
     };
-    this.onHost = () => this.ask({ a: 'sync' });
-    net.on('message', this.onMessage).on('host', this.onHost).on('open', this.onHost);
+    this.onLeader = () => this.ask({ a: 'sync' });
+    net.on('message', this.onMessage).on('leader', this.onLeader).on('open', this.onLeader);
     this.timer = setInterval(() => this.tick(), 1000 / CONTROLS_PER_SECOND);
     if (net.connected) this.ask({ a: 'sync' }); // the host sends everything again
   }
@@ -422,17 +423,17 @@ export class PlaySession {
     this.stopped = true;
     this.work = null;
     clearInterval(this.timer);
-    this.net.off('message', this.onMessage).off('host', this.onHost).off('open', this.onHost);
+    this.net.off('message', this.onMessage).off('leader', this.onLeader).off('open', this.onLeader);
   }
 
-  /** What the hub calls a seat ("Player Three", "Bot One"), so the crews agree with join, observe and watch. */
+  /** What a seat is called ("Player Three", "Bot One"), as every screen calls it, so the crews agree with join, observe and watch. */
   private seatName(p: number): string {
-    return this.names()[p] ?? this.net.peers?.get(p) ?? 'Player';
+    return this.names()[p] ?? (seatLabel(p) || 'Player');
   }
 
   private ask(what: Record<string, unknown>): void {
-    if (!this.stopped && this.net.connected && this.net.hostId && this.net.hostId !== this.net.id)
-      this.net.send(HOST, MSG.ask, JSON.stringify({ i: 0, ...what }));
+    if (!this.stopped && this.net.connected && this.net.leaderId && this.net.leaderId !== this.net.id)
+      this.net.send(LEADER, MSG.ask, JSON.stringify({ i: 0, ...what }));
   }
 
   private event(e: Record<string, unknown>): void {
@@ -679,9 +680,9 @@ export class PlaySession {
     return this.townData;
   }
 
-  /** Loads the blocks of the revision a round names, through zirbel-net, the way every screen does. */
+  /** Loads the blocks of the revision a round names, through the connection, the way every screen does. */
   private loadRevision(rev: string): void {
-    const net = this.net as GameNet & { data?: (file: string, rev?: string) => Promise<unknown> };
+    const net = this.net as Connection & { data?: (file: string, rev?: string) => Promise<unknown> };
     if (rev === this.loaded) return;
     if (!rev) {
       this.loaded = '';
@@ -752,7 +753,7 @@ export class PlaySession {
     } else if (mine.seat === 1 || mine.seat === 2) {
       this.aimGun(mine.seat, me, dt, c);
     }
-    this.net.stream(HOST, MSG.ctrl, writeControls(this.net.begin(), [[0, c]]));
+    this.net.stream(LEADER, MSG.ctrl, writeControls(this.net.begin(), [[0, c]]));
     if (mine.seat === 3) this.doWork(now);
     if (this.unjam && (now - this.unjam.since) / 1000 >= this.unjam.takes) {
       this.unjam = null;
@@ -1179,7 +1180,7 @@ export class PlaySession {
   // ---- what the agent sees ----
 
   observe(): Record<string, unknown> {
-    if (this.net.isHost())
+    if (this.net.isLeader())
       return {
         state: 'unavailable',
         note: 'No screen hosts this room: a person must open derby01 in the room first.',
@@ -1443,7 +1444,7 @@ export class PlaySession {
   }
 }
 
-/** The agent's seat, from the platform: what the hub calls it and the room's other seats. */
+/** The agent's seat, from the platform: what it is called and the room's other seats. */
 interface Me {
   name: string;
   seat?: number;
@@ -1455,7 +1456,7 @@ export interface PlayAdapter {
   observation: object;
   action: object;
   start(
-    net: GameNet,
+    net: Connection,
     me: Me,
     data?: Partial<Blocks>,
   ): {

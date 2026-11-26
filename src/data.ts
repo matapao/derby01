@@ -1,8 +1,9 @@
 /**
  * The game's data: the numbers, lists and the town that people and agents change, in the blocks under
- * data/ (zirbel.build.json lists them). They are built into the game, so it plays as it is anywhere;
- * a zirbel host can give a room a newer revision of them. Then the host's round message names that
- * revision, every screen loads it before it builds the round, and the round is played with it.
+ * data/ (zirbel.build.json lists them). They are built into the game, so it plays as it is anywhere,
+ * and every screen in a space plays the same build. Where a connection can read a newer revision of
+ * them (with data(), which the net module doesn't have), the host's round message names that revision,
+ * every screen loads it before it builds the round, and the round is played with it.
  *
  * Modules read D (D.points.wreck, D.physics.engine.top). A new revision is put in place inside the
  * same objects, so a module may keep a reference to any part of D; what is worked out from the data
@@ -152,20 +153,22 @@ export function useData(next: Partial<Record<BlockId, unknown>>, rev: string): s
   return problems;
 }
 
-/** What a zirbel-net connection offers for data, where it does (zirbel-net from the revisions on). */
+/** What a connection may offer for data: the revision a room plays and its files. The net module offers neither. */
 export interface DataNet {
   readonly revision?: { readonly id: string; readonly base: string; readonly engine: boolean } | null;
   data?(file: string, rev?: string): Promise<unknown>;
 }
 
 /**
- * A revision's blocks, read through zirbel-net; null when there is nothing to read them with. A block
- * that can't be read is left out (and so stays as built).
+ * A revision's blocks, read through the connection (any connection: one without data(), as the net
+ * module's, reads nothing); null when there is nothing to read them with. A block that can't be read
+ * is left out (and so stays as built).
  */
 export async function fetchData(
-  net: DataNet,
+  connection: object,
   rev: string,
 ): Promise<Partial<Record<BlockId, unknown>> | null> {
+  const net: DataNet = connection;
   if (!rev || typeof net.data !== 'function') return null;
   const list = await Promise.all(
     BLOCKS.map((id) =>
@@ -183,7 +186,7 @@ const loaded = new Map<string, Partial<Record<BlockId, unknown>>>();
 const loading = new Map<string, Promise<boolean>>();
 
 /** Starts reading a revision's blocks, so they are at hand when a round needs them. True once they are. */
-export function prefetchRevision(net: DataNet, rev: string): Promise<boolean> {
+export function prefetchRevision(net: object, rev: string): Promise<boolean> {
   if (!rev || loaded.has(rev)) return Promise.resolve(true);
   let p = loading.get(rev);
   if (!p) {
@@ -220,7 +223,7 @@ export function useLoaded(rev: string): boolean {
 }
 
 /** Reads (if need be) and puts in place the revision a room plays. True when it is in place. */
-export async function useRevision(net: DataNet, rev: string): Promise<boolean> {
+export async function useRevision(net: object, rev: string): Promise<boolean> {
   if (useLoaded(rev)) return true;
   await prefetchRevision(net, rev);
   return useLoaded(rev);

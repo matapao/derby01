@@ -9,7 +9,7 @@
  *                                  (or $PORT) while you work
  *
  * Every path in the game is relative: a zirbel host serves it under /derby01/@<version>/.
- * /zirbel-net.js stays outside the bundle: the host serves it, and without one the game plays locally.
+ * /.skalet/net.js stays outside the bundle: the host serves it, and without one the game plays locally.
  */
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -36,7 +36,7 @@ export async function buildGame(out: string, { zirbel = false, dev = false } = {
     minify: !dev,
     sourcemap: dev ? 'linked' : false,
     legalComments: 'linked', // three.js's licence, in main.js.LEGAL.txt
-    external: ['/zirbel-net.js'],
+    external: ['/.skalet/net.js'],
     define: { __ZIRBEL__: String(zirbel) }, // only the zirbel build looks for a hub (src/net/session.ts)
     logLevel: 'warning',
   });
@@ -69,7 +69,7 @@ export async function buildGame(out: string, { zirbel = false, dev = false } = {
 /**
  * What a zirbel host needs for agents: the blocks and their schemas (data/, which net.data() reads),
  * the build manifest, and the agents' modules: each one ES module with its JSON inside and no imports
- * but '/zirbel-net.js' (types only), so it runs in a host's worker as it is. (A host that builds the
+ * but '/.skalet/net.js' (types only), so it runs in a host's worker as it is. (A host that builds the
  * game itself makes the same files from zirbel.build.json.)
  */
 async function buildAgents(out: string): Promise<void> {
@@ -87,7 +87,7 @@ async function buildAgents(out: string): Promise<void> {
       target: 'es2022',
       minify: true,
       legalComments: 'none',
-      external: ['/zirbel-net.js'],
+      external: ['/.skalet/net.js'],
       logLevel: 'warning',
     });
   }

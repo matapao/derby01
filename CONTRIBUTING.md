@@ -13,8 +13,9 @@ Read [AGENTS.md](AGENTS.md), [architecture](docs/architecture.md) and the
 [shared engineering standard](docs/engineering/STANDARD.md) before changing code.
 Keep changes focused, add behavior regression tests for bugs, and run `npm run verify`.
 For visible gameplay or input changes, also exercise the affected browser flow.
-The optional scenarios under `test/live/` need Chrome and a separately installed Zirbel checkout;
-set `ZIRBEL` to its path. See their file comments for the individual commands.
+The optional scenarios under `test/live/` need Chrome, and the multiplayer ones a host that serves
+`dist/zirbel/derby01` with the net module and the links of a space's members (`test/live/links.ts`).
+See their file comments for the individual commands.
 
 Keep credentials, local environment files, generated builds and dependency directories out of Git.
 Preserve licences and credits for every third-party asset; include its source, creator, licence

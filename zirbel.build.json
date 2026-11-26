@@ -159,7 +159,7 @@
     "entry": "src/main.ts",
     "html": "index.html",
     "static": ["assets/**", "data/**"],
-    "external": ["/zirbel-net.js"],
+    "external": ["/.skalet/net.js"],
     "provided": { "three": "0.180.0" }
   },
   "checks": { "types": "tsconfig.json", "tests": "test/*.test.ts" },
@@ -184,7 +184,7 @@
       "editable": false,
       "why": "The town as data: the layout format and the colliders every screen and agent derives from it, in an order the wire relies on."
     },
-    { "path": "vendor/**", "editable": false, "why": "A copy of zirbel-net's types." },
+    { "path": "vendor/**", "editable": false, "why": "A copy of the net module and its types." },
     { "path": "tools/**", "editable": false, "why": "The build." },
     {
       "path": "src/main.ts",

@@ -1,7 +1,7 @@
 /**
  * Which part this screen plays.
  *
- *   offline  no zirbel host (the plain web build): the game as it always was, local split screen
+ *   offline  no host's space (the plain web build): the game as it always was, local split screen
  *   host     it runs the game for the room: everyone's cars, the bots, the rules
  *   replica  it draws the host's game and sends its own players' controls
  */

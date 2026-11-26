@@ -5,7 +5,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Reader, Writer } from '../vendor/zirbel-net/codec.ts';
+import { Reader, Writer } from '../vendor/spaces-net/net.js';
 import { MSG, PROTOCOL, asObject } from '../src/net/protocol.ts';
 import { readControls } from '../src/net/snapshot.ts';
 import { readEffects } from '../src/agent/fx.ts';
@@ -26,10 +26,10 @@ const FIX = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/messages
 const bytes = (b64: string): Uint8Array => new Uint8Array(Buffer.from(b64, 'base64'));
 const HOST_SEAT = FIX.messages[0]!.from;
 
-/** Just enough of a zirbel-net seat: listeners, a clock, and a log of what is sent. */
+/** Just enough of a net module connection: listeners, a clock, and a log of what is sent. */
 class FakeNet {
   id = FIX.seat;
-  hostId = HOST_SEAT;
+  leaderId = HOST_SEAT;
   name = 'Player';
   local = false;
   connected = true;
@@ -40,8 +40,8 @@ class FakeNet {
   sent: { to: number; type: number; bytes: Uint8Array; unreliable: boolean }[] = [];
   private fns = new Map<string, Set<(...a: unknown[]) => void>>();
   private w = new Writer(256);
-  isHost(): boolean {
-    return this.hostId === this.id;
+  isLeader(): boolean {
+    return this.leaderId === this.id;
   }
   now(): number {
     return this.clock;
@@ -81,7 +81,7 @@ class FakeNet {
   }
 }
 
-/** Plays the recording into a session: each snapshot's own hub time becomes the clock. */
+/** Plays the recording into a session: each snapshot's own time becomes the clock. */
 function replay(net: FakeNet, upTo = Infinity): void {
   for (const m of FIX.messages) {
     if (m.t > upTo) break;

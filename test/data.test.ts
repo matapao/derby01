@@ -41,7 +41,7 @@ test('a block that does not fit its schema is refused, the others are used', () 
   }
 });
 
-test('a revision is read through zirbel-net once, and put in place when a round asks for it', async () => {
+test('a revision is read through the connection once, and put in place when a round asks for it', async () => {
   const asked: string[] = [];
   const net = {
     async data(file: string, rev?: string): Promise<unknown> {
@@ -65,7 +65,7 @@ test('a revision is read through zirbel-net once, and put in place when a round 
     assert.equal(
       await useRevision({}, 'r4'),
       false,
-      'without zirbel-net to read it, the data stays as it is',
+      'without data() to read it (the net module has none), the data stays as it is',
     );
   } finally {
     console.warn = warn;

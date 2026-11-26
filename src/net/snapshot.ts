@@ -2,7 +2,7 @@
  * The host's snapshot of the cars, 30 times a second, and the controls the other screens send back.
  * Both are binary and travel unreliably: the next one replaces a lost one.
  */
-import type { Reader, Writer } from '/zirbel-net.js';
+import type { Reader, Writer } from '/.skalet/net.js';
 
 export const SNAP_VERSION = 2;
 

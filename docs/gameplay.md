@@ -6,7 +6,7 @@ mouse and left-click to fire the front paintball marker, or hold right-click to 
 rear window and shoot pursuers with the rear marker. The windshield stays in its frame however
 cracked, so paint keeps landing on it and blocks the view until the wipers sweep it away (paint
 beyond their reach stays until a new windscreen goes in); only a smashed rear window falls off. Rubber bumpers cushion impacts like Tivoli bumper cars while panels
-still loosen and fly off. The CPU drives any car without a human player. On a zirbel host, other screens
+still loosen and fly off. The CPU drives any car without a human player. In a host's space, other screens
 join online.
 
 - **The town** is laid out from a map number (_New map_ rolls another; `?map=123` opens one): three
@@ -20,8 +20,8 @@ join online.
 - **Data for everything you tune** (`data/`, listed in `zirbel.build.json`): the town as a layout of
   pieces, the piece catalogue and prefabs, the kits, the car, guns, damage, points, the mechanic's
   jobs, supply drops, bots, physics, rounds, controls, team colours and the town generator's recipe.
-  Each block has a JSON Schema. A zirbel host can give a room a newer revision of the data; every
-  screen loads it before the next round.
+  Each block has a JSON Schema. Every screen in a space plays the data it was built with; a connection
+  that can read a newer revision of it has every screen load that before the next round.
 - **For agents** (`src/agent`): `play.ts` lets an agent take a seat as an ordinary player, `look.ts`
   draws the town as a plan, `check.ts` checks a data change before it is played.
 
@@ -69,9 +69,9 @@ without separate physics bodies. Each collision releases at most one panel
 and one wheel; wrecks release up to four remaining panels and two wheels. Debris expires, and Older
 laptop mode retains its 650,000-pixel budget.
 
-After `npm run zirbel`, run `node test/live/body-damage.ts` for the actual Chrome/WebGL host and
-replica scenario. It needs the public Zirbel hub installed in an adjacent `zirbel.gg` checkout
-(or `ZIRBEL=path`; the archived platform installation currently lives in `zirbel-old`). It checks
+After `npm run zirbel`, run `node test/live/body-damage.ts <link A> <link B>` for the actual Chrome/WebGL host and
+replica scenario. It needs a host that serves `dist/zirbel/derby01` with the net module, and two
+members' links of one space on its command line (`test/live/links.ts`). It checks
 all six loose panels, visible door/hood motion, progressive detachment, turret anchoring, wheel/detail agreement,
 actual replica keyboard tightening, cancelled jobs and championship accounting,
 seat/pause/menu controls, and fresh intact cars after host takeover and restart. Proof images go
@@ -106,4 +106,4 @@ attempts; continuous games and unobservable remote actions show no precision res
 retains ten completed numeric scores per metric. Accuracy needs ten shots; precision needs five measured
 attempts. Named reports stay within the game; stored and published aggregate records contain no player,
 team, room, instance or date fields. Local records aggregate rounds on this device; an online host also
-publishes supported numeric records through Zirbel’s metric channel when platform reporting is enabled.
+publishes supported numeric records through the connection's metric channel where it has one (the net module has none).

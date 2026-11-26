@@ -76,12 +76,12 @@ Standalone storage remains a fallback pending a distributable shared adapter.
 `competition-ui.ts` separates named in-game reports from numeric records. `flow.ts` owns round sampling and bounded report delivery to replicas. Precision includes only observable supported actions.
 
 `gameplay/metrics.ts` derives round-relative points, wrecks, completed rounds and duration.
-Only the current host emits through optional `net.metric`; no identities enter reports.
-Providers label these browser-host results. Older SDKs continue without a second metrics protocol.
+Only the current host emits through an optional `net.metric`; no identities enter reports.
+Providers label these browser-host results. The net module has no metrics channel: there nothing is reported, and results never go as player messages.
 
 ## Verify
 
 Run `npm run verify`: formatting, compiler profiles, Node regressions and both builds.
 For browser changes, exercise setup → start → pause/resume → setup and the affected seat/device; audio needs a gesture. Repeat rounds for lifecycle changes. Use `?debug` or `?autostart` as needed.
-Run affected `test/live/` multiplayer scenarios against a local Zirbel hub. Dependency changes also need `npm audit --omit=dev`.
+Run affected `test/live/` multiplayer scenarios against a host that serves the game with the net module (`test/live/links.ts`). Dependency changes also need `npm audit --omit=dev`.
 Passing checks cover their scenarios, not complete gameplay correctness.
