@@ -1,58 +1,36 @@
-// Nobody chooses a name: a player is what their screen's seat is called, counted from its member's
-// number in the space, and the tags over the cars and the kill feed use its short form. Seats are
-// counted in words, so the short form reads them back.
+// Nobody chooses a name, and nothing names a player: a player is what their screen's seat is called, counted from
+// its member's number in the space (P3), with a letter for that screen's second player and on (P3b). The tags over
+// the cars and the kill feed use the same.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { localName, playerName, playerTag, seatLabel } from '../src/net/protocol.ts';
 
 test("a screen's first player has the seat's name, the others a letter after it", () => {
-  assert.equal(playerName('Player Three', 0), 'Player Three');
-  assert.equal(playerName('Player Three', 1), 'Player Three B');
-  assert.equal(playerName('Bot One', 0), 'Bot One');
+  assert.equal(playerName('P3', 0), 'P3');
+  assert.equal(playerName('P3', 1), 'P3b');
+  assert.equal(playerName('P3', 2), 'P3c');
+  assert.equal(playerName('', 1), '', 'no seat: no name');
 });
 
-test('a seat is called after its member number, in words, as every screen calls it', () => {
-  const cases: [number, string][] = [
-    [1, 'Player One'],
-    [3, 'Player Three'],
-    [19, 'Player Nineteen'],
-    [20, 'Player Twenty'],
-    [21, 'Player Twenty-One'],
-    [99, 'Player Ninety-Nine'],
-    [100, 'Player One Hundred'],
-    [105, 'Player One Hundred Five'],
-    [253, 'Player Two Hundred Fifty-Three'],
-  ];
-  for (const [seat, name] of cases) {
-    assert.equal(seatLabel(seat), name, String(seat));
-    assert.equal(playerTag(seatLabel(seat), 0), `P${seat}`, 'the short form reads it back');
+test('a seat is called after its member number, as every screen calls it', () => {
+  for (const seat of [1, 3, 19, 21, 100, 253]) {
+    assert.equal(seatLabel(seat), `P${seat}`, String(seat));
+    assert.equal(playerTag(seatLabel(seat), 0), `P${seat}`, 'the short form is the same');
   }
   for (const seat of [0, -1, 1.5, 254, 255, Number.NaN])
     assert.equal(seatLabel(seat), '', 'no member: no name');
 });
 
-test("the short form reads a seat's count back", () => {
-  const cases: [string, string][] = [
-    ['Player One', 'P1'],
-    ['Bot Two', 'B2'],
-    ['Player Nineteen', 'P19'],
-    ['Player Twenty', 'P20'],
-    ['Bot Twenty-One', 'B21'],
-    ['Player One Hundred', 'P100'],
-    ['Player One Hundred Five', 'P105'],
-    ['Player Nine Hundred Ninety-Nine', 'P999'],
-    ['Player 1000', 'P1000'],
-  ];
-  for (const [name, tag] of cases) assert.equal(playerTag(name, 0), tag, name);
-  assert.equal(playerTag('Player Three', 1), 'P3b');
-});
-
-test("a name that isn't counted stays whole", () => {
-  for (const name of ['Spectator', 'Server', 'Player', 'Player  Hundred', 'Player Zero', 'Player Lots'])
-    assert.equal(playerTag(name, 0), name);
+test('the short form is the name: a player is only ever counted', () => {
+  for (const [seat, i] of [
+    [3, 0],
+    [3, 1],
+    [12, 3],
+  ] as const)
+    assert.equal(playerTag(seatLabel(seat), i), playerName(seatLabel(seat), i));
 });
 
 test('offline, the players on a screen are counted in the order they sit', () => {
-  assert.deepEqual([0, 1, 2, 3].map(localName), ['Player One', 'Player Two', 'Player Three', 'Player Four']);
+  assert.deepEqual([0, 1, 2, 3].map(localName), ['P1', 'P2', 'P3', 'P4']);
   assert.equal(playerTag(localName(1), 0), 'P2');
 });

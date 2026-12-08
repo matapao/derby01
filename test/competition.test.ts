@@ -1,14 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
-  ANONYMOUS_METRICS,
-  createCompetition,
-  decodeRoundSummary,
-  mergeAnonymousRecords,
-  roundRecords,
-  type TeamDefinition,
-} from '../src/gameplay/competition.ts';
+import { createCompetition, decodeRoundSummary, type TeamDefinition } from '../src/gameplay/competition.ts';
 import { precisionAction, precisionResult } from '../src/gameplay/minigame-precision.ts';
 import { advanceMiniGame } from '../src/gameplay/minigames.ts';
 import { createMechanicController } from '../src/gameplay/mechanic-controller.ts';
@@ -101,26 +94,6 @@ test('session constructor and mechanic standings accumulate once per completed r
   assert.equal(reset?.constructors[0]?.rounds, 1);
 });
 
-test('anonymous records keep only ten bounded numeric values per declared metric', () => {
-  const board = mergeAnonymousRecords(
-    {
-      round_points: [20, '100', NaN, -2, ...Array.from({ length: 20 }, (_, i) => i)],
-      paint_accuracy: [100, 101],
-      name: 'Private name',
-      instance: 'room',
-      date: 'today',
-    },
-    [{ metric: 'round_points', value: 50 }],
-  );
-  assert.deepEqual(board.round_points, [50, 20, 19, 18, 17, 16, 15, 14, 13, 12]);
-  assert.deepEqual(board.paint_accuracy, [100]);
-  assert.deepEqual(Object.keys(board), [...ANONYMOUS_METRICS]);
-  const saved = JSON.stringify(board);
-  for (const privateValue of ['Private name', 'instance', 'room', 'today', 'date'])
-    assert.ok(!saved.includes(privateValue));
-  assert.deepEqual(mergeAnonymousRecords(JSON.parse(saved), []), board);
-});
-
 test('a replacement authority continues validated championship totals without copying unfinished counters', () => {
   const oldAuthority = fixture();
   oldAuthority.repair(0, mechanic, 20);
@@ -145,20 +118,13 @@ test('a replacement authority continues validated championship totals without co
   assert.equal(freshMatch?.constructors[0]?.rounds, 1);
 });
 
-test('accuracy records require enough measured shots and mechanic attempts', () => {
+test('accuracy counts the measured shots', () => {
   const competition = fixture();
   for (let shot = 0; shot < 10; shot++) competition.shot(0, driver);
   for (let hit = 0; hit < 5; hit++) competition.hit(0, driver);
-  competition.precision(0, mechanic, 4, 4);
   const result = competition.finish(10, [100, 0, 0], 0);
   assert.ok(result);
   assert.equal(result.teams[0]?.accuracy, 50);
-  const records = roundRecords(result);
-  assert.equal(records.find((record) => record.metric === 'paint_accuracy')?.value, 50);
-  assert.equal(
-    records.find((record) => record.metric === 'mechanic_precision'),
-    undefined,
-  );
 });
 
 test('room summary decoding rebuilds bounded fields and rejects corrupt or unrelated teams', () => {
@@ -247,28 +213,12 @@ test('mechanic controller emits measured action quality without changing complet
   assert.equal(fixes, 0, 'measurement does not complete or consume a cancelled job');
 });
 
-test('every published anonymous metric is declared without player, room or date labels', () => {
+test('the game declares no metrics: nothing about rounds, scores or players is collected', () => {
   const manifest: unknown = JSON.parse(readFileSync(new URL('../zirbel.json', import.meta.url), 'utf8'));
-  assert.ok(
-    manifest && typeof manifest === 'object' && 'metrics' in manifest && Array.isArray(manifest.metrics),
-  );
-  for (const metric of ANONYMOUS_METRICS) {
-    const declaration: unknown = manifest.metrics.find(
-      (entry: unknown) => entry && typeof entry === 'object' && 'name' in entry && entry.name === metric,
-    );
-    assert.ok(
-      declaration &&
-        typeof declaration === 'object' &&
-        'record' in declaration &&
-        declaration.record === 'high',
-      metric,
-    );
-    if ('unit' in declaration)
-      assert.ok(
-        ['seconds', 'meters', 'bytes', 'ratio', 'points'].includes(String(declaration.unit)),
-        'metric units follow the Zirbel wire contract',
-      );
-    if (metric !== 'round_points')
-      assert.ok(!('labels' in declaration), 'extra records carry no identifying labels');
+  assert.ok(manifest && typeof manifest === 'object');
+  assert.ok(!('metrics' in manifest), 'zirbel.json defines no metrics');
+  for (const file of ['../src/competition.ts', '../src/net/host.ts', '../src/flow.ts']) {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /\.metric\(|localStorage\.setItem\([^)]*record/, file);
   }
 });

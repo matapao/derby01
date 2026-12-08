@@ -1,5 +1,4 @@
 import { requireValue } from '../required-fields.ts';
-import { RoundMetrics, createRoundMetricReporter } from '../gameplay/metrics.ts';
 import { sendRoomMusic } from './music-room.ts';
 import { currentCompetitionSummary, recordCompetitionFuel } from '../competition.ts';
 import { gunAt, isGunSeat } from '../gameplay/guns.ts';
@@ -43,7 +42,7 @@ import {
 import { lastSetup } from './context.ts';
 import { localDevice } from '../local-device.ts';
 import { getSession, mySeat, peerSeats } from './context.ts';
-import { D, dataRevision } from '../data.ts';
+import { dataRevision } from '../data.ts';
 import type { RemoteHuman as Human } from '../human-types.ts';
 import type { Car } from '../car.ts';
 import type { GunState } from '../gameplay/model.ts';
@@ -55,7 +54,6 @@ import type { Setup } from '../setup.ts';
  * Everything a player sends is checked: only their own seats, values in range, jobs that exist.
  */
 
-const roundMetrics = new RoundMetrics();
 const ALL = 0; // the net module's ALL: every other member
 let fx: ZN.Writer | null = null;
 let snapClock = 0;
@@ -95,25 +93,30 @@ export function publicSetup(): unknown {
   };
 }
 
-/** Who sits where right now, car by car. */
-/** A player who joined gets a bot's seat: a driver's if one is free. In a round, right away. */
+/**
+ * A player who joined gets a bot's seat: a driver's, each car one person's. In a round, right away: the car of a bot
+ * that is still in the round, where the bot left it, so nobody lands on anyone (a wrecked one's, to watch, when no
+ * other is left). With every car taken, a car more for the next round, up to the most there are.
+ */
 export function hostPeerJoined(id: number): void {
   const setup = lifecycle().getSetup(),
     slot = PEER_SLOT + id;
   if (!setup.cars.some((c) => c.seats.includes(slot))) {
     // In a round, a seat a bot has right now (people may have changed seats since the setup)
-    const running = RUNNING.has(G.state);
+    const botNow = (ci: number, si: number): boolean => G.cars[ci]?.occ[si]?.kind === 'bot';
+    const live = RUNNING.has(G.state)
+      ? (firstSeat(G.cars.length, (ci, si) => botNow(ci, si) && !!G.cars[ci]?.alive) ??
+        firstSeat(G.cars.length, botNow))
+      : null;
     const botInSetup = (ci: number, si: number): boolean => setup.cars[ci]?.seats[si] === 'bot';
-    const spot = firstSeat(
-      setup.cars.length,
-      running ? (ci, si) => G.cars[ci]?.occ[si]?.kind === 'bot' : botInSetup,
-    );
-    if (spot) {
-      // the setup keeps it for the next rounds: the same seat if a bot has it there too, else the first that does
-      const keep = botInSetup(...spot) ? spot : firstSeat(setup.cars.length, botInSetup);
-      if (keep) setup.cars[keep[0]]!.seats[keep[1]] = slot;
-      if (running) seatLive(id, requireValue(G.cars[spot[0]]), spot[1]);
+    // the setup keeps a seat for the next rounds: the same if a bot has it there too, else the first that does
+    let keep = live && botInSetup(...live) ? live : firstSeat(setup.cars.length, botInSetup);
+    if (!keep && lifecycle().addCar()) keep = [setup.cars.length - 1, 0];
+    if (keep) {
+      requireValue(setup.cars[keep[0]]).seats[keep[1]] = slot;
+      if (G.state !== 'menu' && G.state !== 'loading') keepInMatch(setup, keep, slot);
     }
+    if (live) seatLive(id, requireValue(G.cars[live[0]]), live[1]);
   }
   if (G.state === 'menu') lifecycle().renderSetup();
   sendHello(id);
@@ -125,6 +128,18 @@ export function hostPeerJoined(id: number): void {
 function firstSeat(cars: number, free: (ci: number, si: number) => boolean): [number, number] | null {
   for (let ci = 0; ci < cars; ci++) if (free(ci, 0)) return [ci, 0];
   return null;
+}
+
+/**
+ * A match plays its rounds from the cars it started with (G.cfg), not from the setup: a seat kept for someone who joined
+ * in the middle goes there too, with any car added for them, or the next round would hand it back to a bot.
+ */
+function keepInMatch(setup: Setup, [ci, si]: [number, number], slot: string): void {
+  const cars = G.cfg.cars;
+  while (cars.length <= ci && cars.length < setup.cars.length)
+    cars.push(JSON.parse(JSON.stringify(setup.cars[cars.length])) as (typeof cars)[number]);
+  const car = cars[ci];
+  if (car && (car.seats[si] === 'bot' || peerOfSlot(car.seats[si] ?? ''))) car.seats[si] = slot;
 }
 
 function seatLive(peer: number, car: Car, seat: number): void {
@@ -389,7 +404,6 @@ function flowInfo(): unknown {
 
 /** A round started: everyone builds it. */
 export function hostRoundStarted(): void {
-  roundMetrics.begin(G);
   lastDetail.clear();
   resetCrew(JSON.stringify(crew())); // the round carries it
   broadcast(MSG.round, roundInfo());
@@ -416,25 +430,6 @@ export function hostTickBegin(): void {
 /** After it: the effects, the snapshot when one is due, details that changed, and the score. */
 export function hostTickEnd(dt: number): void {
   const s = getSession();
-  if (s?.net.isLeader()) {
-    // A connection without a metrics channel (the net module has none) reports nothing. Never send results as player messages.
-    const port: object = s.net;
-    if ('metric' in port && typeof port.metric === 'function') {
-      const metric = port.metric.bind(port) as (
-        name: string,
-        value: number,
-        labels: Readonly<Record<string, string>>,
-      ) => unknown;
-      roundMetrics.update(
-        G,
-        createRoundMetricReporter(metric, {
-          cars: G.cfg.cars.length,
-          bots: G.cfg.botSkill,
-          format: D.rounds.map,
-        }),
-      );
-    }
-  }
   const effects = recorded(); // (before recordInto(null), which starts the count again)
   recordInto(null);
   if (!s || !peerSeats().length) return;

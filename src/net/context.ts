@@ -17,15 +17,15 @@ export function peerSeats(): number[] {
   return session ? [...session.net.peers.keys()].filter((id) => id !== session!.zn.RULES) : [];
 }
 
-/** What a seat in this room is called ("Player Three"), counted from its number, so every screen shows the same. */
+/** What a seat in this room is called ("P3"), counted from its number, so every screen shows the same. */
 export function seatName(seat: number): string {
   return session ? seatLabel(seat) : '';
 }
 
 /**
- * A player's names, the full one for the lists and the HUD and the short one for the tags and the
- * kill feed: online after their screen's seat (Player Three, Player Three B; P3, P3b), offline after
- * their place on this screen (Player One, Player Two; P1, P2).
+ * A player's name, for the lists, the HUD, the tags and the kill feed alike (name and tag are the same): online
+ * after their screen's seat (P3, and P3b for that screen's second player), offline after their place on this
+ * screen (P1, P2). Players are counted, never named.
  */
 export function nameOf(p: number, i: number): { name: string; tag: string } {
   const seat = session ? seatName(p) : localName(i),

@@ -730,7 +730,7 @@ export function updatePlayerTag(car: Car) {
     car.tagTex.dispose();
     car.tagTex = null;
   }
-  // the short form of each name ("P1" for Player One): the tag is small; the HUD and lists have the full one
+  // each player's name (P1, P3b): players are counted, never named
   const names = car.occ.flatMap((o) => (o?.kind === 'human' ? [o.h.tag ?? o.h.name] : []));
   if (names.length) addPlayerTag(car, names);
 }

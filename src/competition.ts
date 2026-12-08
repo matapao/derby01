@@ -4,25 +4,18 @@ import { G } from './state.ts';
 import { D } from './data.ts';
 import { KIT_NAMES } from './kit-data.ts';
 import { isReplica } from './net/role.ts';
-import { getSession } from './net/context.ts';
 import {
   createCompetition,
   decodeRoundSummary,
-  mergeAnonymousRecords,
-  roundRecords,
-  type AnonymousMetric,
-  type AnonymousBoard,
   type PlayerRef,
   type RoundSummary,
 } from './gameplay/competition.ts';
 
 let competition: ReturnType<typeof createCompetition> | null = null;
 let summary: RoundSummary | null = null;
-let records: AnonymousBoard | null = null;
 const listeners = new Set<() => void>();
 let shots = new WeakMap<object, { team: number; actor: PlayerRef | null }>();
 let hits = new WeakSet<object>();
-const RECORD_KEY = 'derby01.anonymous-records.v1';
 const SEATS = ['Driver', 'Hood gunner', 'Trunk gunner', 'Mechanic'];
 function actor(car: Car, seat: number): PlayerRef | null {
   const occupant = car.occ[seat];
@@ -102,44 +95,19 @@ export function recordCompetitionPrecision(human: Human, correct: number, attemp
 export function recordCompetitionBurn(car: Car, seconds: number): void {
   if (authoritative()) competition?.burn(car.team, actor(car, 0), seconds);
 }
-export function anonymousRecords(): AnonymousBoard {
-  if (!records) {
-    try {
-      const stored = localStorage.getItem(RECORD_KEY);
-      records = mergeAnonymousRecords(stored ? JSON.parse(stored) : null, []);
-    } catch {
-      records = mergeAnonymousRecords(null, []);
-    }
-  }
-  return mergeAnonymousRecords(records, []);
-}
 export function subscribeCompetition(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
   };
 }
-export function reportCompetitionMetric(name: AnonymousMetric, value: number): void {
-  const net = getSession()?.net;
-  if (!net?.isLeader() || !Number.isFinite(value) || value < 0) return;
-  if ('metric' in net && typeof net.metric === 'function') net.metric(name, value);
-}
 export function finishCompetition(): RoundSummary | null {
   if (isReplica()) return summary;
   const result = competition?.finish(G.time, G.points, G.winnerTeam) ?? null;
   if (!result || result === summary) return summary;
+  // The report lives in memory for this match and goes to the other screens as the round's state: nothing of it is
+  // kept on the device, counted or sent anywhere else.
   summary = result;
-  const values = roundRecords(result);
-  records = mergeAnonymousRecords(anonymousRecords(), values);
-  try {
-    localStorage.setItem(RECORD_KEY, JSON.stringify(records));
-  } catch {
-    // Storage can be denied; the anonymous board remains available for this session.
-  }
-  for (const record of values) {
-    // RoundMetrics already publishes round_points. The extra records use the host's numeric channel only.
-    if (record.metric !== 'round_points') reportCompetitionMetric(record.metric, record.value);
-  }
   for (const listener of listeners) listener();
   return summary;
 }

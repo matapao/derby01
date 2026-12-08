@@ -364,8 +364,6 @@ const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > 
 
 export class PlaySession {
   private readonly net: Connection;
-  /** What each seat in the room is called, as the platform tells this agent's seat. */
-  private readonly names: () => Record<number, string>;
   private blocks: Blocks;
   private readonly timer: ReturnType<typeof setInterval>;
   private readonly onMessage: (from: number, type: number, r: Reader) => void;
@@ -405,9 +403,8 @@ export class PlaySession {
   private events: Record<string, unknown>[] = [];
   private last = performance.now();
 
-  constructor(net: Connection, data?: Partial<Blocks>, me?: Me) {
+  constructor(net: Connection, data?: Partial<Blocks>) {
     this.net = net;
-    this.names = () => me?.names?.() ?? {};
     this.blocks = { ...BUNDLED, ...data };
     this.onMessage = (from, type, r) => {
       if (from === this.net.leaderId) this.message(type, r);
@@ -426,9 +423,9 @@ export class PlaySession {
     this.net.off('message', this.onMessage).off('leader', this.onLeader).off('open', this.onLeader);
   }
 
-  /** What a seat is called ("Player Three", "Bot One"), as every screen calls it, so the crews agree with join, observe and watch. */
+  /** What a seat is called ("P3"), as every screen calls it, so the crews agree with join, observe and watch: counted, never by a name the platform knows it by. */
   private seatName(p: number): string {
-    return this.names()[p] ?? (seatLabel(p) || 'Player');
+    return seatLabel(p) || 'P?';
   }
 
   private ask(what: Record<string, unknown>): void {
@@ -1444,11 +1441,10 @@ export class PlaySession {
   }
 }
 
-/** The agent's seat, from the platform: what it is called and the room's other seats. */
+/** The agent's seat, from the platform. Players are counted by their seats: the adapter reads no names. */
 interface Me {
   name: string;
   seat?: number;
-  names?(): Record<number, string>;
 }
 
 export interface PlayAdapter {
@@ -1471,8 +1467,8 @@ const adapter: PlayAdapter = {
   about,
   observation,
   action,
-  start(net, me, data) {
-    const s = new PlaySession(net, data, me);
+  start(net, _me, data) {
+    const s = new PlaySession(net, data);
     return {
       observe: () => s.observe(),
       act: (a) => s.act(a),

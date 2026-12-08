@@ -102,8 +102,9 @@ across rounds in a match; starting a new match resets championship standings.
 
 The report measures hits/shots, accuracy, peak speed, travel distance, survival, longest continuous burn,
 jobs, repairs, fuel and supported mechanic action precision. Precision counts accepted timing/direction
-attempts; continuous games and unobservable remote actions show no precision result. The anonymous board
-retains ten completed numeric scores per metric. Accuracy needs ten shots; precision needs five measured
-attempts. Named reports stay within the game; stored and published aggregate records contain no player,
-team, room, instance or date fields. Local records aggregate rounds on this device; an online host also
-publishes supported numeric records through the connection's metric channel where it has one (the net module has none).
+attempts; continuous games and unobservable remote actions show no precision result. Accuracy needs ten
+shots; precision needs five measured attempts. Players in it are counted (P1, P2…), never named.
+
+Derby tracks nothing. The report is held in memory for the match and goes to the other screens as the
+round's state; there are no high scores, and nothing about rounds, scores or players is kept on the device,
+counted or sent anywhere.

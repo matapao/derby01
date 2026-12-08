@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   acceptCompetitionSummary,
-  anonymousRecords,
   beginCompetition,
   currentCompetitionSummary,
   finishCompetition,
@@ -19,7 +18,7 @@ import { currentRole, setRole } from '../src/net/role.ts';
 import { getSession, setSession, type Session } from '../src/net/context.ts';
 import type { Car } from '../src/car-types.ts';
 
-test('competition adapter preserves shot identity, emits anonymous host metrics once and retains last round', () => {
+test('competition adapter preserves shot identity, retains the last round and keeps or sends nothing of it', () => {
   const original = {
     round: G.round,
     state: G.state,
@@ -31,15 +30,15 @@ test('competition adapter preserves shot identity, emits anonymous host metrics 
   const role = currentRole();
   const session = getSession();
   const storageDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  let saved = '';
+  const saved: string[] = [];
   const storage: Storage = {
     length: 0,
     key: () => null,
     clear() {},
     removeItem() {},
     getItem: () => null,
-    setItem: (_key, value) => {
-      saved = value;
+    setItem: (key, value) => {
+      saved.push(key + '=' + value);
     },
   };
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
@@ -102,16 +101,10 @@ test('competition adapter preserves shot identity, emits anonymous host metrics 
       'changing seat never transfers a projectile hit',
     );
     assert.equal(summary.teams[0]?.distanceM, 5);
-    assert.ok(emitted.length > 0);
-    assert.ok(
-      emitted.every(
-        (args) => args.length === 2 && typeof args[0] === 'string' && typeof args[1] === 'number',
-      ),
-    );
-    assert.ok(!saved.includes('Private') && !saved.includes('local:') && !saved.includes('round":'));
-    const count = emitted.length;
+    // Nothing tracked: a connection that offers a metrics channel gets nothing, and the device keeps nothing.
+    assert.deepEqual(emitted, []);
+    assert.deepEqual(saved, []);
     assert.equal(finishCompetition(), summary);
-    assert.equal(emitted.length, count);
     G.round = 2;
     G.state = 'countdown';
     beginCompetition();
@@ -136,7 +129,6 @@ test('competition adapter preserves shot identity, emits anonymous host metrics 
     };
     acceptCompetitionSummary(JSON.parse(JSON.stringify(received)));
     assert.deepEqual(currentCompetitionSummary(), received);
-    assert.equal(emitted.length, count, 'replicas never emit metric records');
     // The same screen may regain authority: its old private tracker must not override received standings.
     setRole('host');
     G.round = 3;
@@ -149,9 +141,8 @@ test('competition adapter preserves shot identity, emits anonymous host metrics 
     assert.ok(migrated);
     assert.equal(migrated.mechanics[0]?.totalPoints, 112);
     assert.equal(migrated.constructors[0]?.rounds, 3);
-    const board = anonymousRecords();
-    board.round_points.length = 0;
-    assert.deepEqual(anonymousRecords().round_points, [50, 0], 'callers cannot mutate saved records');
+    assert.deepEqual(emitted, []);
+    assert.deepEqual(saved, []);
     resetCompetition();
     assert.equal(currentCompetitionSummary(), null);
     assert.ok(notifications >= 4);

@@ -1,8 +1,9 @@
+import { showDetail } from './car-detail.ts';
+import { fitFov, verticalFov } from './camera-fov.ts';
 import { requireValue } from './required-fields.ts';
 import type { Car } from './car-types.ts';
 import { setHtml } from './browser-dom.ts';
 import { createChaseState, advanceChaseOrbit, type ChaseState } from './gameplay/camera-state.ts';
-import { deviceInfo } from './gameplay/devices.ts';
 import { gunAt, isGunSeat, gunKey } from './gameplay/guns.ts';
 import { bindHumanHud } from './hud.ts';
 import type { LocalHuman, HumanHud, HudTextKey } from './human-types.ts';
@@ -23,7 +24,18 @@ import {
   rand,
   wrapPi,
 } from './core.ts';
-import { OBSTACLES, arenaNormal, arenaSDF, fitRenderer, renderer, scene } from './world.ts';
+import {
+  OBSTACLES,
+  arenaNormal,
+  arenaSDF,
+  fitRenderer,
+  nextFrame,
+  qualityTier,
+  radarTurn,
+  renderer,
+  scene,
+  shadowTurn,
+} from './world.ts';
 import { MENU_CAM } from './arena-state.ts';
 import { G } from './state.ts';
 import { particleScale } from './fx.ts';
@@ -190,12 +202,8 @@ export function updateCamera(h: LocalHuman, dt: number) {
     cam.rotateZ(rand(-s, s) * 0.12);
     h.shake = Math.max(0, h.shake - dt * 2.2);
   }
-  // wide enough horizontally in narrow split-screen tiles
-  const aspect = h.vp.w / h.vp.h;
-  const minH = (78 * Math.PI) / 180;
-  const needV = (2 * Math.atan(Math.tan(minH / 2) / aspect) * 180) / Math.PI;
-  cam.fov = Math.max(fov, Math.min(needV, 100) * (fov / 72));
-  cam.aspect = aspect;
+  cam.fov = fitFov(fov, h.vp.w / h.vp.h);
+  cam.aspect = h.vp.w / h.vp.h;
   cam.updateProjectionMatrix();
 }
 
@@ -245,7 +253,7 @@ export function buildHud() {
     el.innerHTML = `
       <canvas class="vp-paint"></canvas>
       <canvas class="vp-canvas"></canvas>
-      <div class="vp-tag"><span class="pn"></span><span class="role"></span><span class="dev"></span></div>
+      <div class="vp-tag"><span class="pn"></span><span class="role"></span></div>
       <div class="cross"></div><div class="hitmark"></div><div class="dmgflash"></div>
       <div class="vp-msg"></div><div class="lockhint hidden">Click to aim with the mouse</div>
       <div class="vp-burn"></div><div class="vp-pts"></div>
@@ -256,8 +264,8 @@ export function buildHud() {
       <div class="vp-info"><div class="big"></div><div class="small"></div><div class="meter"><i></i></div></div>
       <div class="vp-hint"></div>
       <div class="vp-side"><div class="vp-scores"></div><div class="vp-feed"></div></div>`;
-    $('.pn', el).textContent = h.name; // (names and labels go in as text, never as markup)
-    $('.dev', el).textContent = deviceInfo(h.device)?.label ?? h.device;
+    // (names go in as text, never as markup). A player is counted, never named: no device or controller says who.
+    $('.pn', el).textContent = h.name;
     root.appendChild(el);
     h.hud = bindHumanHud(el);
   }
@@ -266,6 +274,8 @@ export function buildHud() {
 
 function layoutViews() {
   const rects = computeLayout(G.humans.length, window.innerWidth, window.innerHeight);
+  // the game's tool buttons sit over the screen's top right corner: the view there keeps its scores under them
+  const dock = document.querySelector('.utility-dock')?.getBoundingClientRect().bottom ?? 0;
   G.humans.forEach((h, i) => {
     h.vp = requireValue(rects[i]);
     if (!h.hud) return;
@@ -275,6 +285,8 @@ function layoutViews() {
       width: h.vp.w + 'px',
       height: h.vp.h + 'px',
     });
+    const corner = h.vp.y < 1 && h.vp.x + h.vp.w > window.innerWidth - 1;
+    h.hud.el.style.setProperty('--dock', corner && dock > 0 ? `${Math.ceil(dock) + 6}px` : '0px');
     // radar screen in the bottom-right corner, scaled to the tile; speed / heat read-out sits above it
     // (by touch the radar is smaller, up top, and the read-out between the thumbs)
     const touch = h.device === 'touch';
@@ -301,6 +313,7 @@ function setText(hud: HumanHud, key: HudTextKey, el: HTMLElement, text: string) 
 }
 
 export function updateHud(dt: number) {
+  const radar = radarTurn();
   for (const h of G.humans) {
     const u = h.hud;
     if (!u) continue;
@@ -423,7 +436,7 @@ export function updateHud(dt: number) {
     setText(u, 'hint', u.hint, dead || mech ? '' : hintFor(h));
     u.hint.style.opacity = h.hintT > 0 ? '1' : '0';
     drawPaintOverlay(h);
-    drawRadarScreen(h);
+    if (radar) drawRadarScreen(h);
   }
   syncTouch();
 }
@@ -458,12 +471,16 @@ export function setCenter(html: string) {
 // =====================================================================
 const menuCam = new THREE.PerspectiveCamera(50, 1, 0.1, 4500);
 scene.add(menuCam);
+const ownCars = new Set<object>();
 export function render(dt: number) {
+  ownCars.clear();
+  for (const h of G.humans) ownCars.add(h.car);
   const W = window.innerWidth,
     H = window.innerHeight;
   const pr = renderer.getPixelRatio();
   renderer.setScissorTest(true);
-  renderer.shadowMap.needsUpdate = true;
+  nextFrame();
+  renderer.shadowMap.needsUpdate = shadowTurn();
   SFX.listeners.length = 0;
   const views = [];
   if (G.state === 'menu' || !G.humans.length) {
@@ -491,12 +508,22 @@ export function render(dt: number) {
       menuCam.lookAt(_v1.fromArray(dc.look));
     }
     menuCam.aspect = W / H;
+    menuCam.fov = Math.min(50, verticalFov(110, W / H)); // (see fitFov)
     menuCam.updateProjectionMatrix();
     views.push({ cam: menuCam, x: 0, y: 0, w: W, h: H });
   } else {
     for (const h of G.humans) views.push({ cam: h.cam, ...h.vp });
   }
   for (const v of views) SFX.listeners.push(v.cam.position);
+  // other cars' small parts and cabins only near a camera, as the quality tier says (none to hide for the menu's)
+  const tier = qualityTier();
+  showDetail(
+    G.cars,
+    views.map((v) => v.cam.position),
+    ownCars,
+    G.state === 'menu' || !G.humans.length ? Infinity : tier.detailRange,
+    tier.smallShadows,
+  );
   for (const v of views) {
     renderer.setViewport(v.x, H - v.y - v.h, v.w, v.h);
     renderer.setScissor(v.x, H - v.y - v.h, v.w, v.h);

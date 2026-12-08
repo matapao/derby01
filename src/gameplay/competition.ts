@@ -1,4 +1,4 @@
-/** Authoritative round facts and session championships; persistence and wire decoding stay separate. */
+/** Authoritative round facts and session championships, held for the match in memory; wire decoding stays separate. */
 import type {
   CompetitionCounters,
   TeamDefinition,
@@ -21,13 +21,6 @@ export type {
   RoundSummary,
   CompetitionSample,
 } from './competition-types.ts';
-export {
-  ANONYMOUS_METRICS,
-  COMPETITION_METRICS,
-  roundRecords,
-  mergeAnonymousRecords,
-} from './competition-records.ts';
-export type { AnonymousMetric, AnonymousRecord, AnonymousBoard } from './competition-records.ts';
 export { decodeRoundSummary } from './competition-summary.ts';
 
 const blank = (): CompetitionCounters => ({

@@ -3,6 +3,7 @@ import { CAR_HALF_LENGTH } from './gameplay/geometry.ts';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import * as THREE from 'three';
 import { D, onData } from './data.ts';
+import { twoRuns } from './mesh-geometry.ts';
 
 // =====================================================================
 //  Small helpers
@@ -178,7 +179,12 @@ function buildTemplateFromFbx(fbx: THREE.Group, tex: CarTemplate['tex']): CarTem
     g.computeBoundingBox();
     if (g.boundingBox) box.union(g.boundingBox);
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    raw[o.name.toLowerCase()] = { geo: g, glassSlots: mats.map((m) => /window|glass/i.test(m.name)) };
+    // the paint, then the glass: two draws a part, not one for every run of faces the model has
+    const { geo, slots } = twoRuns(
+      g,
+      mats.map((m) => /window|glass/i.test(m.name)),
+    );
+    raw[o.name.toLowerCase()] = { geo, glassSlots: slots };
   });
   // Normalise: 4.73 m long, centred on X/Z, wheels touching y = 0.
   const size = box.getSize(new THREE.Vector3());

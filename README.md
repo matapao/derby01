@@ -37,4 +37,10 @@ Browser and network scenarios under `test/live/` need a running game; the networ
 Code: [MIT](LICENSE). Third-party work keeps its own license and visible front-cover credits.
 Car: Bricchi Games, CC BY 4.0 ([source, changes and license](assets/car/LICENSE.txt)).
 Fonts: Bungee and Barlow Condensed, SIL OFL 1.1 (`assets/fonts`).
-Audio: fabianofa, CC0; Action Rock Instrumental by Sub_Clair, Pixabay Content License (`assets/audio`). three.js is MIT.
+Audio: fabianofa, CC0; Action Rock Instrumental by Sub_Clair, Pixabay Content License (`assets/audio`).
+Code bundled in `main.js`: three.js, MIT (`assets/three-LICENSE.txt`); fflate in three.js's FBX loader, MIT
+(`assets/fflate-LICENSE.txt`); Zirbel's portable SHA-256, MIT (`assets/zirbel-LICENSE.txt`). The net module
+comes from the host at `/.skalet/net.js` and is not bundled.
+
+Derby tracks nothing: no metrics, no high scores, nothing about rounds, scores, players or devices kept or sent.
+Players are counted, P1, P2…, never named.

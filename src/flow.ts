@@ -28,6 +28,7 @@ import {
   NAV,
   OBSTACLES,
   adaptQuality,
+  qualityLevel,
   arenaSDF,
   randomSpawns,
   renderer,
@@ -220,6 +221,15 @@ const seatOf = (slot: string): [number, number] | null => {
 const humansIn = (car: CarSetup) => car.seats.filter(isHumanSlot).length;
 const slotName = (slot: string) =>
   deviceInfo(slot)?.label ?? (peerOfSlot(slot) ? `${seatName(peerOfSlot(slot))} · online` : 'CPU');
+/** Who sits in a seat, as the cars list says it: a player counted as every screen counts them (this screen's own in
+ *  the order of the cars, as the round names them), never by the device they play with. */
+function seatedName(slot: string): string {
+  if (peerOfSlot(slot)) return slotName(slot);
+  const here = [
+    ...new Set(setup.cars.flatMap((c) => c.seats).filter((s) => isHumanSlot(s) && !peerOfSlot(s))),
+  ];
+  return nameOf(mySeat(), Math.max(0, here.indexOf(slot))).name;
+}
 // in a fixed order, so the cards stay put when someone changes car: this screen's (by device), then those online
 function players(): string[] {
   const rank = (s: string) =>
@@ -275,6 +285,16 @@ function setCarCount(n: number) {
   clearArena();
   buildMap(setup.mapSeed, setup.cars.length);
 }
+/**
+ * One car more in the setup, driven by a bot, while there are fewer than the most: for a player who finds every car
+ * taken. At the setup screen the town is laid out again for it; in a round it waits for the next, whose town is.
+ */
+export function addCar(): boolean {
+  if (setup.cars.length >= MAX_CARS) return false;
+  if (G.state === 'menu') setCarCount(setup.cars.length + 1);
+  else setup.cars.push(newCar(setup.cars.length));
+  return true;
+}
 // On the start screen a gamepad joins with any button, and Start on a gamepad that has a seat starts the game. On a
 // screen nobody has used, the first takes the seat of the screen's own player.
 function padJoin() {
@@ -308,7 +328,8 @@ function playerCard(slot: string): HTMLElement {
     <div class="who">${
       online
         ? `<b>${esc(slotName(slot))}</b>`
-        : `<select class="dev" aria-label="Plays with">${devices.map((d) => `<option value="${d}"${d === slot ? ' selected' : ''}>${esc(deviceInfo(d)?.label ?? d)}</option>`).join('')}</select>`
+        : // counted like everyone else; what they play with is a choice of theirs here, not what they are called
+          `<b>${esc(seatedName(slot))}</b><select class="dev" aria-label="Plays with">${devices.map((d) => `<option value="${d}"${d === slot ? ' selected' : ''}>${esc(deviceInfo(d)?.label ?? d)}</option>`).join('')}</select>`
     }</div>
     <div class="pick cars-pick" role="group" aria-label="Car">${setup.cars.map((c, i) => `<button class="sw${i === ci ? ' on' : ''}" data-car="${i}" style="--c:${requireValue(TEAMS[c.team]).ui}" aria-pressed="${i === ci}" title="${requireValue(TEAMS[c.team]).name}">${i + 1}</button>`).join('')}</div>
     ${online ? '' : '<button class="x" title="Remove this player" aria-label="Remove this player">×</button>'}`;
@@ -370,7 +391,7 @@ export function renderSetup() {
       <div class="crew">${SEAT_ORDER.map((s) => {
         const t = c.seats[s],
           h = isHumanSlot(t);
-        return `<div class="crew-seat${h ? ' human' : ''}"><span>${SEAT_NAMES[s]}</span>${h ? esc(slotName(t)) : 'CPU'}</div>`;
+        return `<div class="crew-seat${h ? ' human' : ''}"><span>${SEAT_NAMES[s]}</span>${h ? esc(seatedName(t)) : 'CPU'}</div>`;
       }).join('')}</div>`;
     $('select.kit', row).addEventListener('change', (e) => {
       if (e.target instanceof HTMLSelectElement && isKit(e.target.value)) {
@@ -402,9 +423,8 @@ export function renderSetup() {
   $('#summary').innerHTML =
     `<b>${who.length}</b> player${who.length === 1 ? '' : 's'} · <b>${bots}</b> CPU · <b>${setup.cars.length}</b> cars` +
     (notes.length ? `<br>${notes.join(' · ')}` : '');
-  const pads = Input.pads
-    .map((p, i) => (p ? `Gamepad ${i + 1}: ${p.id.slice(0, 40)}` : null))
-    .filter(Boolean);
+  // Counted, never by the name a gamepad gives itself: that names a device, and a host's phone as one.
+  const pads = Input.pads.map((p, i) => (p ? `Gamepad ${i + 1}` : null)).filter(Boolean);
   $('#padInfo').textContent = pads.length
     ? pads.join(' · ')
     : 'No gamepads detected yet. Plug one in and press any button.';
@@ -564,7 +584,7 @@ export function makeRemote(peer: number, car: Car, seat: number): RemoteHuman {
   };
 }
 
-// Online a player is known by what the hub calls their screen's seat (Player Three, Player Three B…); offline as Player One, Player Two…
+// Online a player is known by their screen's seat in the space (P3, P3b…); offline as P1, P2… in the order they sit
 function nameLocalPlayers() {
   G.humans.forEach((h, i) => Object.assign(h, nameOf(mySeat(), i)));
 }
@@ -909,7 +929,8 @@ function tick(dt: number, draw = true) {
 
 function frame(now: number) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000));
+  const took = (now - lastT) / 1000, // (the frame as it was, for the quality tier; the game steps 50 ms at most)
+    dt = Math.min(0.05, Math.max(0, took));
   lastT = now;
   pollPads();
   const escKey = Input.pressed.has('Escape') && performance.now() - (G.lockLostAt || 0) > 400;
@@ -919,7 +940,7 @@ function frame(now: number) {
     else pauseGame(true);
   }
   if (G.state === 'menu' && !isReplica()) padJoin();
-  adaptQuality(dt, G.state === 'playing');
+  adaptQuality(took, G.state === 'countdown' || G.state === 'playing' || G.state === 'over');
   try {
     tick(dt);
   } finally {
@@ -979,6 +1000,7 @@ export async function boot(): Promise<void> {
     setTPL(buildFallbackTemplate());
   }
   if (q.has('debug')) exposeForTinkering(); // ?debug: window.derby, for the console and the tests
+  window.derbyProbe = probe;
   bindMenu();
   await startNet(); // in a host's space: online, as the room's host or as one of the other screens
   $('#loading').classList.add('hidden');
@@ -999,6 +1021,49 @@ export async function boot(): Promise<void> {
 function exposeForTinkering(): void {
   window.derby = debugHandle();
 }
+
+/** Whether an object and everything it hangs from is in the scene and shown. */
+function drawn(object: THREE.Object3D): boolean {
+  for (let o: THREE.Object3D | null = object; o; o = o.parent) {
+    if (!o.visible) return false;
+    if (o === scene) return true;
+  }
+  return false;
+}
+/**
+ * What this screen shows, read only, for tests in a host's frame (which has no ?debug): its part, the cars
+ * where it draws them, who drives each (a bot, this screen's own player, or another screen's by its seat
+ * in the room), and the size it renders at. Players are counted, never named.
+ */
+function probe() {
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  return {
+    role: currentRole(),
+    seat: mySeat(),
+    state: G.state,
+    round: G.round,
+    cars: G.cars.map((c) => {
+      const o = c.occ[0];
+      return {
+        team: c.team,
+        x: r2(c.pos.x),
+        z: r2(c.pos.z),
+        alive: c.alive,
+        drawn: drawn(c.root),
+        driver: !o ? 'empty' : o.kind === 'bot' ? 'bot' : o.h.remote ? o.h.peer : 'here',
+      };
+    }),
+    mine: G.humans.map((h) => h.car.idx),
+    render: {
+      width: renderer.domElement.width,
+      height: renderer.domElement.height,
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      tier: qualityLevel(),
+    },
+  };
+}
+export type DerbyProbe = ReturnType<typeof probe>;
 export type DerbyDebug = ReturnType<typeof debugHandle> & {
   debugCam?: { pos: [number, number, number]; look: [number, number, number] };
 };

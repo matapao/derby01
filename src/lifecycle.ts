@@ -12,6 +12,7 @@ export interface Lifecycle {
   pauseGame(on: boolean, note?: string): void;
   toMenu(): void;
   buildMap(seed: number, cars: number): void;
+  addCar(): boolean;
   clearArena(): void;
   makeHuman(id: number, device: string, car: Car, seat: number): LocalHuman;
   makeRemote(peer: number, car: Car, seat: number): RemoteHuman;

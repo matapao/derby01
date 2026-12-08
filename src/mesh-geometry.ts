@@ -42,3 +42,59 @@ export function boxGeo(
   );
   return g;
 }
+
+/**
+ * A geometry of several material slots as two runs of triangles, those of the slots `second` doesn't pick first and
+ * then those it does, each run in the order the model had it. A mesh of it draws in at most two calls, in every view
+ * and in the shadow map, rather than one for every run of a slot: a model's faces often alternate between slots
+ * (a car's door between paint and window glass, eleven runs or more). `slots` says, for the result, whether each of
+ * its runs is a second one. A geometry it can't take apart (one run, morphs, interleaved or open-ended runs) stays.
+ */
+export function twoRuns(
+  geo: THREE.BufferGeometry,
+  second: readonly boolean[],
+): { geo: THREE.BufferGeometry; slots: boolean[] } {
+  const groups = geo.groups;
+  const attributes = Object.entries(geo.attributes);
+  const plain = attributes.every(([, a]) => a instanceof THREE.BufferAttribute);
+  if (
+    groups.length < 2 ||
+    !plain ||
+    Object.keys(geo.morphAttributes).length > 0 ||
+    groups.some((g) => !Number.isFinite(g.count))
+  )
+    return { geo, slots: [...second] };
+  const isSecond = (g: THREE.GeometryGroup) => second[g.materialIndex ?? 0] === true;
+  const order = [...groups.filter((g) => !isSecond(g)), ...groups.filter(isSecond)];
+  const firstCount = order.filter((g) => !isSecond(g)).reduce((sum, g) => sum + g.count, 0);
+  const total = order.reduce((sum, g) => sum + g.count, 0);
+  const out = new THREE.BufferGeometry();
+  // Runs of an index, or of the vertices themselves where there is none.
+  const copy = (array: THREE.TypedArray, size: number): THREE.TypedArray => {
+    const Type = array.constructor as new (length: number) => THREE.TypedArray;
+    const result = new Type(total * size);
+    let at = 0;
+    for (const g of order) {
+      result.set(array.subarray(g.start * size, (g.start + g.count) * size), at * size);
+      at += g.count;
+    }
+    return result;
+  };
+  const index = geo.getIndex();
+  if (index) {
+    out.setIndex(new THREE.BufferAttribute(copy(index.array, 1), 1));
+    for (const [name, a] of attributes) out.setAttribute(name, a);
+  } else
+    for (const [name, a] of attributes)
+      if (a instanceof THREE.BufferAttribute)
+        out.setAttribute(
+          name,
+          new THREE.BufferAttribute(copy(a.array, a.itemSize), a.itemSize, a.normalized),
+        );
+  const both = firstCount > 0 && total > firstCount;
+  if (firstCount > 0) out.addGroup(0, firstCount, 0);
+  if (total > firstCount) out.addGroup(firstCount, total - firstCount, both ? 1 : 0);
+  const slots = both ? [false, true] : [total > firstCount];
+  out.name = geo.name;
+  return { geo: out, slots };
+}

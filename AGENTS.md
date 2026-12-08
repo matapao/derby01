@@ -24,7 +24,8 @@
 - New standalone modules should have explicit types and strict checking. Add them to `tsconfig.boundaries.json` when they can be checked independently; do not weaken checks to silence errors.
 - The entire browser tree and tools are strict; keep them that way. The complete shared supplemental compiler flags apply to every maintained browser module, Node tool and test, as well as the independent boundary profiles. Avoid accessing imported mutable state at module initialization; initialize after `boot()` or from `onData()` as appropriate. Bind lifecycle and score presentation once in `main.ts` before boot; missing or duplicate bindings fail explicitly.
 - Treat saved settings, host data and network messages as untrusted. Decode unknown values field by field, bound sizes and rates, and keep the host authoritative.
-- Use `textContent` for external text. Escape dynamic values before inserting HTML. Never add `eval`, remote scripts, credentials or external telemetry.
+- Use `textContent` for external text. Escape dynamic values before inserting HTML. Never add `eval`, remote scripts, credentials, telemetry, metrics or stored high scores: nothing about rounds, scores, players or devices is kept or sent.
+- Players are only P1, P2… (P3b for a screen's second player). Never show, log or send a name, nickname, device name, gamepad id or browser detail.
 - Network message/effect ids are append-only. Change `PROTOCOL` for incompatible wire changes and update both sender and receiver tests.
 - Dispose resources owned by a module; do not dispose shared car geometry/materials. Preserve deterministic shared effects and fixed-step simulation.
 - Tune gameplay through `data/` and schemas. Keep the block manifest and validators in sync.

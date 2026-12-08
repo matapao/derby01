@@ -108,10 +108,8 @@ try {
     );
   const carOf = (s: { humans: string[] }) => Number(String(s.humans[0]).split('@')[1]?.split('/')[0] ?? 0);
   check(
-    "the two screens' seats are counted, Player and a number in words, each its own",
-    /^Player [A-Z]/.test(nameOf(h1) ?? '') &&
-      /^Player [A-Z]/.test(nameOf(r1) ?? '') &&
-      nameOf(h1) !== nameOf(r1),
+    "the two screens' seats are counted, P and a number, each its own",
+    /^P\d+$/.test(nameOf(h1) ?? '') && /^P\d+$/.test(nameOf(r1) ?? '') && nameOf(h1) !== nameOf(r1),
     `${nameOf(h1)} hosts, ${nameOf(r1)} draws`,
   );
   const tag = (n: string | undefined) => {

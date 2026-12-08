@@ -322,6 +322,10 @@
         background: var(--sunk);
         border-left: 8px solid var(--team, #888);
       }
+      .player .who {
+        display: grid;
+        gap: 3px;
+      }
       .player .who b {
         font-weight: 700;
         letter-spacing: 0.5px;
@@ -631,8 +635,11 @@
       }
 
       /* ---------- pause / round over ---------- */
-      #pause {
-        align-items: center;
+      /* centred while it fits; in a short window or a split screen's pane, from its top, scrolling (a centred card
+         taller than the screen would lose its top, where it says what it is) */
+      #pause > .card,
+      #netWait > .card {
+        margin-block: auto;
       }
       .card {
         width: min(440px, 100%);
@@ -699,11 +706,6 @@
       }
       .vp-tag .role {
         letter-spacing: 2px;
-      }
-      .vp-tag .dev {
-        color: var(--muted);
-        font-weight: 600;
-        font-size: 15px;
       }
       .vp-hp {
         position: absolute;
@@ -852,7 +854,7 @@
       .vp-side {
         position: absolute;
         right: calc(10px + var(--sr));
-        top: calc(8px + var(--st));
+        top: max(calc(8px + var(--st)), var(--dock, 0px));
         display: grid;
         gap: 4px;
         justify-items: end;
@@ -1217,9 +1219,6 @@
         white-space: nowrap;
       }
       /* online: another screen waits for the host's round; the line at the bottom says when the link is down */
-      #netWait {
-        align-items: center;
-      }
       .wait {
         width: min(100%, 460px);
       }
@@ -1248,6 +1247,18 @@
         color: var(--hot);
         font-weight: 700;
       }
+      /* the credits under the cars, as the setup screen shows them rather than as the card's title */
+      .wait .cover-credits {
+        margin: 6px 0 0;
+        text-align: left;
+      }
+      .wait .cover-credits h2 {
+        margin: 0 0 4px;
+        font-family: inherit;
+        font-weight: 700;
+        font-size: 14px;
+        text-shadow: none;
+      }
       #netStatus {
         position: fixed;
         left: 50%;
@@ -1264,13 +1275,13 @@
       .replica #setupBtn {
         display: none;
       }
-      @media (max-height: 520px), (pointer: coarse) {
+      @media (max-height: 600px), (pointer: coarse) {
         .startbar {
           position: sticky;
           bottom: -40px;
           z-index: 1;
         }
-      } /* a phone or a tablet: START stays in reach */
+      } /* a phone, a tablet or a split screen's pane: START stays in reach */
 
       /* ---------- touch (src/touch.ts): the controls of whoever plays by touch, over their view ---------- */
       #touch {
@@ -1546,11 +1557,8 @@
       .vp.touch .vp-hint {
         left: calc(var(--sl) + 16px + var(--tu));
       }
-      .vp.touch .vp-tag .dev {
-        display: none;
-      }
       .vp.touch .vp-side {
-        top: calc(var(--st) + 16px + var(--tu) * 0.86);
+        top: max(calc(var(--st) + 16px + var(--tu) * 0.86), var(--dock, 0px));
       }
       .vp.touch .vp-map {
         left: 50%;
@@ -1827,16 +1835,22 @@
             <a href="https://threejs.org/" target="_blank" rel="noopener noreferrer"
               >three.js — three.js authors</a
             >
-            · <a href="assets/three-LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT licence</a>.
+            · <a href="assets/three-LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT licence</a>,
+            with
+            <a href="https://github.com/101arrowz/fflate" target="_blank" rel="noopener noreferrer"
+              >fflate — Arjun Barrett</a
+            >
+            in its model loader ·
+            <a href="assets/fflate-LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT licence</a>.
             Other sound effects are synthesized by the game.
           </p>
           <p>
-            Networking and portable hashing:
+            Portable hashing:
             <a href="https://github.com/matapao/zirbel" target="_blank" rel="noopener noreferrer"
-              >Zirbel — Zirbel contributors</a
+              >Zirbel's SHA-256 — the zirbel authors</a
             >
             · <a href="assets/zirbel-LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT licence</a>.
-            Public SHA-256 implementation bundled without algorithm changes.
+            Bundled without algorithm changes.
           </p>
           <p>
             Paintball marker:

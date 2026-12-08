@@ -68,16 +68,19 @@ Standalone storage remains a fallback pending a distributable shared adapter.
 `tools/vendor-hash.ts` preserves that export's source hash/license. `music-ui.ts` renders safe credit text/links.
 
 `onboarding.ts` persists its versioned guide only on Skip/Finish.
-`render-quality.ts` owns pixel budgets/hysteresis; `world.ts` applies them without Retina supersampling or post-processing.
+`render-quality.ts` owns the quality tiers (pixel budget, shadow map cadence or none, small car parts' shadows, detail
+range, radar cadence) and steps between them from measured frame times alone, never from the user agent or the GPU's
+name; `world.ts` applies them without Retina supersampling or post-processing, sharing the pixel budget among the games
+on one screen (a split screen's panes), `car-detail.ts` keeps other cars' small parts and cabins to the tier's range,
+and `camera-fov.ts` fits a camera to its view's shape.
 
 ## Competition and statistics
 
-`gameplay/competition*` owns rules and report/record validation. `competition.ts` observes authoritative events and retains the last report; shot identity survives seat changes.
-`competition-ui.ts` separates named in-game reports from numeric records. `flow.ts` owns round sampling and bounded report delivery to replicas. Precision includes only observable supported actions.
+`gameplay/competition*` owns rules and report validation. `competition.ts` observes authoritative events and retains the last report, in memory for the match; shot identity survives seat changes.
+`competition-ui.ts` shows that report. `flow.ts` owns round sampling and bounded report delivery to replicas. Precision includes only observable supported actions.
 
-`gameplay/metrics.ts` derives round-relative points, wrecks, completed rounds and duration.
-Only the current host emits through an optional `net.metric`; no identities enter reports.
-Providers label these browser-host results. The net module has no metrics channel: there nothing is reported, and results never go as player messages.
+Derby collects nothing: no metrics, no high scores, no records of rounds, scores or players are kept on the device or sent anywhere.
+The round's report goes to the other screens of the match as game state, and players in it are counted (P1, P2…), never named.
 
 ## Verify
 

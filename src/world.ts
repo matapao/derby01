@@ -1,5 +1,11 @@
 import { requireValue } from './required-fields.ts';
-import { createRenderQuality, renderDimensions, type RenderMode } from './render-quality.ts';
+import {
+  createRenderQuality,
+  renderDimensions,
+  screenShare,
+  type QualityTier,
+  type RenderMode,
+} from './render-quality.ts';
 import type { Obstacle } from './town/colliders.ts';
 import type { Pt } from './layout.ts';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -68,22 +74,75 @@ renderer.shadowMap.type = THREE.BasicShadowMap;
 renderer.shadowMap.autoUpdate = false; // updated once per frame, not once per viewport
 document.body.prepend(renderer.domElement);
 
-const quality = createRenderQuality();
+/**
+ * How many games draw on this screen at once: a host's split screen frames each pane's game beside the others in its
+ * page, where they share the GPU and, in most browsers, one thread. 1 in a page of its own.
+ */
+function gamesOnScreen(): number {
+  try {
+    return window.parent === window ? 1 : Math.max(1, window.parent.length);
+  } catch {
+    return 1;
+  }
+}
+let games = gamesOnScreen(),
+  gamesCheck = 0,
+  frame = 0;
+/** Whether this game shares the screen with others, in a pane of a split screen. */
+export const sharesScreen = (): boolean => games > 1;
+
+// The tier to try first: the best on a screen of its own, the next in a pane of a split screen. From there the frame
+// times this screen measures decide (render-quality.ts), and nothing about the device.
+const quality = createRenderQuality(sharesScreen() ? 1 : 0);
+/** The quality tier this screen plays at now. */
+export const qualityTier = (): QualityTier => quality.tier;
+/** Its place among the tiers, 0 the best. */
+export const qualityLevel = (): number => quality.level;
+/** The next frame. The slower work skips frames as the tier says, in turn: the shadow map, then the HUD's radar. */
+export function nextFrame(): void {
+  frame = (frame + 1) % 12;
+}
+/** Whether the shadow map is drawn again on this frame (the town stands still; the cars' shadows keep up). */
+export const shadowTurn = (): boolean => {
+  const every = quality.tier.shadowEvery;
+  return every > 0 && frame % every === 0;
+};
+/** Whether the HUD's radar is drawn on this frame. */
+export const radarTurn = (): boolean => (frame + 1) % quality.tier.radarEvery === 0;
+
 export function fitRenderer(): void {
-  const size = renderDimensions(window.innerWidth, window.innerHeight, quality.budget);
+  const size = renderDimensions(window.innerWidth, window.innerHeight, screenShare(quality.budget, games));
   renderer.setPixelRatio(size.pixelRatio);
   renderer.setSize(size.width, size.height);
+}
+/** The sun casts shadows unless the tier has none (a change of shaders, once, as the tier changes). */
+function fitShadows(): void {
+  sun.castShadow = quality.tier.shadowEvery > 0;
 }
 export function setRenderMode(mode: RenderMode): void {
   quality.setMode(mode);
   fitRenderer();
+  fitShadows();
 }
 export function getRenderMode(): RenderMode {
   return quality.mode;
 }
 fitRenderer();
-export function adaptQuality(dt: number, playing: boolean): void {
-  if (quality.observe(dt, playing)) fitRenderer();
+/** A frame of `dt` seconds went by, the scene drawn (`active`) or not (paused, between screens). */
+export function adaptQuality(dt: number, active: boolean): void {
+  // panes come and go (a split screen's library starts and ends games in them): the share follows
+  if ((gamesCheck -= dt) <= 0) {
+    gamesCheck = 1;
+    const now = gamesOnScreen();
+    if (now !== games) {
+      games = now;
+      fitRenderer();
+    }
+  }
+  if (quality.observe(dt, active)) {
+    fitRenderer();
+    fitShadows();
+  }
 }
 
 export const scene = new THREE.Scene();
@@ -140,7 +199,7 @@ const hemi = new THREE.HemisphereLight(0xd4e6ff, 0x5c6a44, 0.85);
 scene.add(hemi);
 export const sun = new THREE.DirectionalLight(0xfff6e8, 1.9);
 sun.position.copy(SUN_DIR).multiplyScalar(140); // (buildArena aims it at the town and fits the shadow camera round it)
-sun.castShadow = true;
+sun.castShadow = quality.tier.shadowEvery > 0;
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.near = 10;
 sun.shadow.bias = -0.0004;
