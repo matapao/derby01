@@ -210,7 +210,7 @@ export function replicaMessage(type: number, r: ZN.Reader): void {
       if (type === MSG.hello) {
         hostOk = asInt(o['protocol'], 0, 999, 0) === PROTOCOL;
         if (!hostOk) {
-          setWaiting('This host runs another version of derby01. Reload both.');
+          setWaiting('This host runs another version of Derby. Reload both.');
           return;
         }
       }

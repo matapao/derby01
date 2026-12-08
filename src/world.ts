@@ -51,7 +51,7 @@ function makeRenderer(): THREE.WebGLRenderer {
   const note = document.getElementById('loading');
   if (note) {
     note.textContent =
-      'derby01 needs WebGL 2. Try another browser, or turn on hardware acceleration in this one.';
+      'Derby needs WebGL 2. Try another browser, or turn on hardware acceleration in this one.';
     note.style.cssText = 'font: 600 20px var(--ui); text-align: center; padding: 24px;';
   }
   throw lastErr;

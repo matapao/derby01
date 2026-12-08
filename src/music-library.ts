@@ -190,7 +190,7 @@ export function createMusicLibrary(factory?: IDBFactory): MusicLibrary {
       };
       request.onerror = () => fail(failure(request.error));
       request.onblocked = () =>
-        fail(new MusicStorageError('blocked', 'Close other derby01 tabs to update local music storage.'));
+        fail(new MusicStorageError('blocked', 'Close other Derby tabs to update local music storage.'));
       request.onsuccess = () => {
         const db = request.result;
         if (settled || closed) {
