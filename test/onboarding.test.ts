@@ -245,3 +245,44 @@ test('clicking through all four seats finishes once, and teardown does not persi
   unfinished.start(true);
   assert.equal(doc2.dialog().open, false);
 });
+
+test('a gamepad button going down closes the open guide for this visit, and one held as it opens does not', () => {
+  const doc = new FakeDocument();
+  const frames: (() => void)[] = [];
+  const cancelled: number[] = [];
+  let pads: { index: number; buttons: { pressed: boolean }[] }[] = [];
+  const pad = (...down: number[]) => [
+    { index: 0, buttons: Array.from({ length: 17 }, (_, index) => ({ pressed: down.includes(index) })) },
+  ];
+  Object.assign(doc, {
+    defaultView: {
+      navigator: { getGamepads: () => pads },
+      requestAnimationFrame(callback: () => void) {
+        frames.push(callback);
+        return frames.length;
+      },
+      cancelAnimationFrame(id: number) {
+        cancelled.push(id);
+      },
+    },
+  });
+  const next = () => frames.shift()?.();
+  const storage = preferences();
+  const guide = mountOnboarding(doc as unknown as Document, storage as unknown as Storage);
+  pads = pad(9);
+  guide.start();
+  next();
+  next();
+  assert.equal(doc.dialog().open, true, 'Start held as the guide opened is no press');
+  pads = pad();
+  next();
+  pads = pad(0);
+  next();
+  assert.equal(doc.dialog().open, false);
+  assert.deepEqual(storage.writes, [], 'a visit closed by a gamepad is not remembered');
+  assert.equal(frames.length, 0, 'it stops looking once closed');
+  guide.start();
+  assert.equal(doc.dialog().open, true);
+  guide.destroy();
+  assert.equal(cancelled.length, 1, 'and stops as the guide goes');
+});

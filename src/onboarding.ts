@@ -272,6 +272,42 @@ export function mountOnboarding(
     state.skip();
     hide();
   }
+  // A gamepad has nothing to work the guide's buttons with (on a TV, a phone may be one): while the guide is open, a
+  // button going down on any gamepad closes it for this visit, as an unfinished visit closes, and the press goes on to
+  // the game, where the start screen seats a player with it.
+  const view = doc.defaultView;
+  let watching = 0;
+  function padButtons(): Set<string> {
+    const down = new Set<string>();
+    let pads: readonly (Gamepad | null)[] = [];
+    try {
+      pads = view?.navigator.getGamepads?.() ?? [];
+    } catch {
+      /* a frame that isn't allowed gamepads */
+    }
+    for (const pad of pads)
+      pad?.buttons.forEach((button, index) => {
+        if (button.pressed) down.add(`${pad.index}:${index}`);
+      });
+    return down;
+  }
+  function watchPads(): void {
+    if (watching || typeof view?.requestAnimationFrame !== 'function') return;
+    let held = padButtons();
+    const look = (): void => {
+      watching = 0;
+      if (destroyed || !state.active) return;
+      const now = padButtons();
+      if ([...now].some((button) => !held.has(button))) {
+        state.dismiss();
+        hide();
+        return;
+      }
+      held = now;
+      watching = view.requestAnimationFrame(look);
+    };
+    watching = view.requestAnimationFrame(look);
+  }
   function advance(): void {
     if (state.index === 3) {
       if (state.finish()) hide();
@@ -332,10 +368,13 @@ export function mountOnboarding(
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
     main.focus();
+    watchPads();
   }
   function destroy(): void {
     if (destroyed) return;
     destroyed = true;
+    if (watching) view?.cancelAnimationFrame(watching);
+    watching = 0;
     state.dismiss();
     hide();
     skip.removeEventListener('click', skipGuide);
