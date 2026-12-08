@@ -8,7 +8,7 @@ import type { Car } from './car-types.ts';
 import type { LocalHuman, RemoteHuman } from './human-types.ts';
 import { participantState } from './gameplay/participants.ts';
 import * as THREE from 'three';
-import { decodeSetup, type CarSetup, type Setup } from './setup.ts';
+import { decodeSetup, padTakesScreenSeat, type CarSetup, type Setup } from './setup.ts';
 import {
   $,
   CARDIM,
@@ -132,7 +132,7 @@ import {
   hostTickEnd,
 } from './net/host.ts';
 import { replicaDebug, replicaTick } from './net/replica.ts';
-import { followSetup, touchScreen } from './touch.ts';
+import { followSetup, screenUntouched, touchScreen } from './touch.ts';
 export type { CarSetup, Setup } from './setup.ts';
 
 // =====================================================================
@@ -275,7 +275,8 @@ function setCarCount(n: number) {
   clearArena();
   buildMap(setup.mapSeed, setup.cars.length);
 }
-// On the start screen a gamepad joins with any button, and Start on a gamepad that has a seat starts the game.
+// On the start screen a gamepad joins with any button, and Start on a gamepad that has a seat starts the game. On a
+// screen nobody has used, the first takes the seat of the screen's own player.
 function padJoin() {
   Input.pads.forEach((p, i) => {
     if (!p) return;
@@ -283,7 +284,8 @@ function padJoin() {
       fresh = (k: number) => p.buttons[k] && !prev[k];
     if (!p.buttons.some((_, k) => fresh(k))) return;
     if (!seatOf('pad' + i)) {
-      if (addPlayer('pad' + i)) renderSetup();
+      const seated = screenUntouched() && padTakesScreenSeat(setup.cars, 'pad' + i, isHumanSlot);
+      if (seated || addPlayer('pad' + i)) renderSetup();
     } else if (fresh(9)) {
       SFX.init();
       startGame();

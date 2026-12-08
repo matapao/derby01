@@ -50,10 +50,14 @@ document.documentElement.classList.toggle('touchscreen', touchScreen());
 // Before any input it's what the screen suggests: touch where the main pointer is a finger.
 const last = { dev: coarse.matches ? 'touch' : 'kbm', seq: 0 };
 let setupSeq = -1;
+let screenUsed = false; // the keys, the mouse or a finger on this screen, ever
 const used = (dev: string): void => {
   last.dev = dev;
   last.seq++;
+  if (dev === 'kbm' || dev === 'touch') screenUsed = true;
 };
+/** Whether anyone has used this screen's own keys, mouse or touch screen yet. */
+export const screenUntouched = (): boolean => !screenUsed;
 const NOT_PLAYING = new Set(['Escape', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab']); // (Esc pauses for everyone)
 let mouseMoved = 0; // a mouse nudged a little doesn't take anyone off the touch screen
 addEventListener(

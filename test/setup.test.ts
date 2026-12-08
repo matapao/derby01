@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeSetup } from '../src/setup.ts';
+import { decodeSetup, padTakesScreenSeat } from '../src/setup.ts';
 
 const rules = {
   devices: {
@@ -77,4 +77,20 @@ test('each car allows only one player in the driver seat without consuming extra
       ],
     },
   );
+});
+
+test("a gamepad takes the seat of the screen's own player where that is the only player", () => {
+  const isHuman = (slot: string) => slot !== 'bot';
+  const cars = (...drivers: string[]) =>
+    drivers.map((driver, team) => ({ team, kit: 'stock', seats: [driver, 'bot', 'bot', 'bot'] }));
+  for (const own of ['kbm', 'touch']) {
+    const alone = cars(own, 'bot');
+    assert.equal(padTakesScreenSeat(alone, 'pad0', isHuman), true);
+    assert.deepEqual(alone, cars('pad0', 'bot'));
+  }
+  for (const taken of [cars('kbm', 'pad1'), cars('keys', 'bot'), cars('pad1', 'bot'), cars('bot', 'bot')]) {
+    const before = structuredClone(taken);
+    assert.equal(padTakesScreenSeat(taken, 'pad0', isHuman), false);
+    assert.deepEqual(taken, before);
+  }
 });

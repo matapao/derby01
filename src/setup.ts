@@ -63,3 +63,20 @@ export function decodeSetup(value: unknown, rules: SetupRules): Setup | null {
     cars,
   };
 }
+
+/**
+ * A gamepad joining on the start screen of a screen nobody has used yet takes the seat of the screen's own player (the
+ * keys and mouse, or touch) where that is the only player: on a TV whose players hold gamepads, or phones playing as
+ * gamepads, the first of them drives the first car rather than a second one beside nobody. Whether it did.
+ */
+export function padTakesScreenSeat(
+  cars: CarSetup[],
+  pad: string,
+  isHuman: (slot: string) => boolean,
+): boolean {
+  const humans = cars.flatMap((car) => car.seats.filter(isHuman));
+  const own = humans[0];
+  if (humans.length !== 1 || (own !== 'kbm' && own !== 'touch')) return false;
+  for (const car of cars) car.seats = car.seats.map((seat) => (seat === own ? pad : seat));
+  return true;
+}
