@@ -19,7 +19,6 @@
     "hotSpray",
     "jamOnOverheat",
     "jamWhenHot",
-    "zoomSpread",
     "radar",
     "auto"
   ],
@@ -40,8 +39,8 @@
     "spread": {
       "type": "number",
       "minimum": 0,
-      "maximum": 0.05,
-      "description": "How much a ball wanders off the line, in radians: a hot barrel sprays more."
+      "maximum": 0.5,
+      "description": "How far a ball may wander off the line, in radians either way (sideways; up and down a little less): a hot barrel sprays more. Close up most balls still land; further off, more miss."
     },
     "speed": {
       "type": "number",
@@ -108,12 +107,6 @@
       "minimum": 0,
       "maximum": 0.2,
       "description": "Chance per shot of a jam while the gun is hot."
-    },
-    "zoomSpread": {
-      "type": "number",
-      "minimum": 0.1,
-      "maximum": 1,
-      "description": "Zoomed in, the spread is multiplied by this."
     },
     "radar": {
       "type": "object",
