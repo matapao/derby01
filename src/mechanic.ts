@@ -85,6 +85,7 @@ export function startFire(car: Car, level = 1) {
   if (!car.alive) return;
   car.sys.fire = Math.max(car.sys.fire, level);
   car.sys.fireAge = 0;
+  car.sys.fireT = 0; // a fresh spark: it burns its full time again
 }
 
 // What a hit does to the parts behind it.
@@ -141,12 +142,17 @@ export function updateSystems(car: Car, dt: number, fireDamage: (car: Car, amoun
     const low = S.fire.fromEngineBelow;
     if (s.engine < low && !s.fire && Math.random() < dt * S.fire.fromEngine * (1 - s.engine / low))
       startFire(car, 1);
+    if (s.fire && (s.fireT += dt) >= S.fire.out) {
+      s.fire = 0; // it burns itself out
+      s.fireAge = 0;
+      s.fireT = 0;
+    }
     if (s.fire) {
       s.fireAge += dt;
       if (s.fireAge > (s.leak ? S.fire.growLeaking : S.fire.grow) && s.fire < 3) {
         s.fire++;
         s.fireAge = 0;
-      } // it spreads until it's put out
+      } // it spreads (faster from a leaking tank) until it burns out
       s.engine = Math.max(0, s.engine - S.fire.engine * s.fire * dt);
       fireDamage(car, S.fire.chassis * s.fire * dt);
     }

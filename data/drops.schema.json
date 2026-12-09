@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "drops.schema.json",
   "title": "derby01: supply drops",
-  "description": "Fuel cans, spare tyres, rubber bumpers and windscreens turn up on the tarmac as a floating item with a ring and a beam of light. Drive over one to take it: with a mechanic aboard it goes into the spares, without one it is fitted at once. Where they may turn up is the town's drop zones (or anywhere paved); drop pads in the town are fixed spots.",
+  "description": "Fuel cans, spare tyres, rubber bumpers and windscreens turn up on the tarmac as a floating item with a ring and a beam of light. Drive over one and it mends that part of the car at once; a car it would mend nothing on leaves it lying. Where they may turn up is the town's drop zones (or anywhere paved); drop pads in the town are fixed spots.",
   "type": "object",
-  "required": ["max", "atStart", "every", "reach", "keep", "types"],
+  "required": ["max", "atStart", "every", "reach", "repair", "keep", "types"],
   "additionalProperties": false,
   "properties": {
     "max": {
@@ -28,6 +28,38 @@
       "minimum": 1,
       "maximum": 6,
       "description": "How close (m) a car's middle must come to take a drop."
+    },
+    "repair": {
+      "type": "object",
+      "description": "What a drop mends, and when a car takes it.",
+      "required": ["fuel", "fuelBelow", "tyreBelow", "crackAbove"],
+      "additionalProperties": false,
+      "properties": {
+        "fuel": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "How much of the tank (%) a fuel can fills."
+        },
+        "fuelBelow": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "A car takes a fuel can when its tank is below this (%)."
+        },
+        "tyreBelow": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "A tyre this worn (% left) counts for a tyre drop, after wheels off and flats: it fits a new one on the worst wheel."
+        },
+        "crackAbove": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A windshield cracked more than this (0 to 1) takes a windscreen drop."
+        }
+      }
     },
     "keep": {
       "type": "object",
@@ -62,18 +94,18 @@
       "required": ["fuel", "tyre", "bumper", "glass"],
       "additionalProperties": false,
       "properties": {
-        "fuel": { "$ref": "#/$defs/type", "description": "A fuel can: +1 can, or fills the tank by a can." },
+        "fuel": { "$ref": "#/$defs/type", "description": "A fuel can: fills the tank by repair.fuel." },
         "tyre": {
           "$ref": "#/$defs/type",
-          "description": "A spare tyre: +1 spare, or replaces the worst tyre."
+          "description": "A tyre: refits a lost wheel or replaces a flat, or else the most worn tyre."
         },
         "bumper": {
           "$ref": "#/$defs/type",
-          "description": "Bumpers: +3 pieces, or fitted where they matter most."
+          "description": "Bumpers: refits every missing bumper piece and tightens every loose panel."
         },
         "glass": {
           "$ref": "#/$defs/type",
-          "description": "A windscreen: +1 spare, or replaces a cracked windshield."
+          "description": "A windscreen: replaces a cracked windshield."
         }
       }
     }
@@ -90,7 +122,7 @@
         },
         "ui": {
           "$ref": "common.schema.json#/$defs/colour",
-          "description": "Its colour on the HUD and in the mechanic's spares."
+          "description": "Its colour on the HUD."
         },
         "letter": { "type": "string", "pattern": "^[A-Z]$", "description": "Its letter on the radar screen." }
       }

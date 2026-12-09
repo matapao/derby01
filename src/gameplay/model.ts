@@ -32,7 +32,9 @@ export interface CarSystems {
   fuel: number;
   leak: boolean;
   fire: number;
+  /** Seconds at the fire's level now, and since it last caught: at systems.fire.out it goes out. */
   fireAge: number;
+  fireT: number;
   maxHp: number;
   tires: number[];
   tireHp: number[];

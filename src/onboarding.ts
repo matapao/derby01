@@ -20,7 +20,7 @@ export function onboardingRoles(points: GuidePoints): readonly OnboardingRole[] 
       title: 'Drive',
       subtitle: 'One car each. You drive it.',
       responsibilities: [
-        'Steer, ram opponents and line the car up on a target. Watch fuel, tyres and fire; drive over supply drops to pick them up.',
+        'Steer, ram opponents and line the car up on a target. Watch fuel, tyres and glass; a supply drop mends its part as you drive over it.',
         'Bank drifts and donuts by ending cleanly; hard crashes lose the burn. Nitro uses extra fuel.',
       ],
       controls: [

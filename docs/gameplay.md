@@ -18,6 +18,10 @@ join online.
   donuts, last car standing (+200).
 - **The hood gun** heats up as it fires: a hot gun sprays wider, and an overheated one stops until it
   cools, so fire in bursts.
+- **Supply drops** mend the car as you drive over them: F refuels, T refits a lost wheel or replaces a
+  flat (or the most worn tyre), B refits the bumpers and tightens loose panels, W fits a new windscreen. A
+  car a drop would mend nothing on leaves it lying. A fire burns for a few seconds and goes out by itself;
+  other damage (engine, axles, the roof radar, chassis) stays until the next round.
 - **Data for everything you tune** (`data/`, listed in `zirbel.build.json`): the town as a layout of
   pieces, the piece catalogue and prefabs, the kits, the car, guns, damage, points, the car's systems
   and repairs, supply drops, bots, physics, rounds, controls, team colours and the town generator's recipe.

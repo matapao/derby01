@@ -6,13 +6,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHARED, pick, rand } from './core.ts';
 import { SURFACE, arenaSDF, canvasTexture, scene, spotClear, surfaceGrip } from './world.ts';
-import { bumperShare } from './car.ts';
+import { BUMPER_NAMES, attachBumper, bumperLeft, bumperShare, refitWheel } from './car.ts';
 import { G } from './state.ts';
 import { boxGeo } from './mesh-geometry.ts';
 import { GLOW } from './fx.ts';
 import {} from './audio.ts';
-import { cssRgb } from './paint.ts';
-import { STOCK_MAX } from './mechanic-data.ts';
+import { cssRgb, fitNewWindshield } from './paint.ts';
+import { BODY_PANELS, listPanelRepairs, repairPanel } from './gameplay/body-damage.ts';
 import { FX, share } from './net/effects.ts';
 import { isReplica } from './net/role.ts';
 import { NOTES, noteFx } from './sharedfx.ts';
@@ -21,13 +21,45 @@ import { DROP_PADS, TOWN } from './arena-state.ts';
 import { insidePoly } from './town/geometry.ts';
 
 // =====================================================================
-//  Supply drops: fuel cans, spare tyres, rubber bumpers and windscreens turn up at random spots on the tarmac.
-//  Drive over one to pick it up: it goes into the car's spares, for the mechanic. With those full, it stays where it is.
+//  Supply drops: fuel cans, tyres, rubber bumpers and windscreens turn up at random spots on the tarmac.
+//  Drive over one and it mends that part of the car at once. A car it would mend nothing on leaves it lying.
 // =====================================================================
-const DROP = D.drops; // how many, how often, how close (data/drops.json)
-// what each is, and where it goes in the spares (how many, and what the crew are told); colours and letters from data/drops.json
-const roomFor = (car: Car, type: DropKind) =>
-  car.stock[DROP_TYPES[type].stock] < STOCK_MAX[DROP_TYPES[type].stock];
+const DROP = D.drops; // how many, how often, how close, what they mend (data/drops.json)
+const attachedPanels = (car: Car) => BODY_PANELS.filter((name) => car.parts[name]?.parent === car.body);
+/** The wheel a tyre drop goes on: one that's off, else a flat, else the most worn tyre below repair.tyreBelow. */
+function worstWheel(car: Car): number {
+  const s = car.sys;
+  let worst = -1,
+    worstScore = Infinity;
+  for (let i = 0; i < 4; i++) {
+    const hp = requireValue(s.tireHp[i]),
+      score = s.wheelOff[i] ? -2 : !s.tires[i] ? -1 : hp < DROP.repair.tyreBelow ? hp : Infinity;
+    if (score < worstScore) {
+      worst = i;
+      worstScore = score;
+    }
+  }
+  return worst;
+}
+/** Whether a drop would mend anything on this car. */
+export function dropMends(car: Car, type: DropKind): boolean {
+  const R = DROP.repair;
+  switch (type) {
+    case 'fuel':
+      return car.sys.fuel < R.fuelBelow;
+    case 'tyre':
+      return worstWheel(car) >= 0;
+    case 'bumper':
+      return (
+        BUMPER_NAMES.some((n) => {
+          const p = requireValue(car.bumpers[n]);
+          return bumperLeft(p) < p.pieces.length || p.hp < p.def.hp;
+        }) || listPanelRepairs(car.bodywork, attachedPanels(car)).length > 0
+      );
+    case 'glass':
+      return car.glass.shield.crack.level > R.crackAbove;
+  }
+}
 const DROP_ASSETS = (() => {
   const beamTex = canvasTexture(4, 128, (g, w: number, h: number) => {
     const grd = g.createLinearGradient(0, h, 0, 0);
@@ -209,13 +241,29 @@ export function clearDrops() {
   G.dropsSeeded = -1;
 }
 
-// What a drop does for a car: it goes into the spares.
+// What a drop does for a car: it mends that part at once (the host's game; the others see it in the car's detail).
 export function giveDrop(car: Car, type: DropKind) {
-  const T = DROP_TYPES[type];
-  car.stock[T.stock] = Math.min(STOCK_MAX[T.stock], car.stock[T.stock] + T.n);
+  const s = car.sys;
+  if (type === 'fuel') s.fuel = Math.min(100, s.fuel + DROP.repair.fuel);
+  else if (type === 'tyre') {
+    const i = worstWheel(car);
+    if (i >= 0) {
+      if (s.wheelOff[i]) {
+        refitWheel(car, i);
+        s.wheelOff[i] = false;
+      }
+      s.tires[i] = 1;
+      s.tireHp[i] = 100;
+      s.rim[i] = 100;
+    }
+  } else if (type === 'bumper') {
+    for (const n of BUMPER_NAMES) attachBumper(car, n);
+    for (const repair of listPanelRepairs(car.bodywork, attachedPanels(car)))
+      repairPanel(car.bodywork, attachedPanels(car), repair, G.time, 0);
+  } else fitNewWindshield(car);
   noteFx(
     car,
-    NOTES.findIndex(([text]) => text === T.note),
+    NOTES.findIndex(([text]) => text === DROP_TYPES[type].note),
   );
 }
 
@@ -261,7 +309,7 @@ export function updateDrops(dt: number) {
     requireValue(m.mats[0]).opacity = 0.6 + Math.sin(d.t * 4) * 0.25;
     if (G.state !== 'playing' || !host) continue;
     for (const car of G.cars) {
-      if (!car.alive || car.pos.y > 2 || !roomFor(car, d.type)) continue;
+      if (!car.alive || car.pos.y > 2 || !dropMends(car, d.type)) continue;
       if (Math.hypot(car.pos.x - d.x, car.pos.z - d.z) > DROP.reach) continue;
       takeDrop(d.id);
       giveDrop(car, d.type);
@@ -270,21 +318,20 @@ export function updateDrops(dt: number) {
   }
 }
 
-// Which drop is this car (driven by a bot) after? Spares it has run out of first, anything close by otherwise
-// (nothing it has no room for).
+// Which drop is this car (driven by a bot) after? One it badly needs first, anything close by that mends
+// something otherwise.
 export function dropWanted(car: Car) {
-  const s = car.sys,
-    st = car.stock;
+  const s = car.sys;
   const need = {
-    fuel: !st.fuel || s.fuel < 15,
-    tyre: !st.tyres,
-    bumper: bumperShare(car) < 0.6 && st.bumpers < 2,
-    glass: car.glass.shield.crack.level > 0.45 && !st.glass,
+    fuel: s.fuel < 30,
+    tyre: s.wheelOff.some(Boolean) || s.tires.some((t) => !t),
+    bumper: bumperShare(car) < 0.6,
+    glass: car.glass.shield.crack.level > 0.45,
   };
   let best = null,
     bestD = Infinity;
   for (const d of G.drops) {
-    if (d.taken >= 0 || !roomFor(car, d.type)) continue;
+    if (d.taken >= 0 || !dropMends(car, d.type)) continue;
     const dist = Math.hypot(d.x - car.pos.x, d.z - car.pos.z);
     const score = need[d.type] ? dist : dist < 12 ? dist + 40 : Infinity;
     if (score < bestD && dist < 75) {

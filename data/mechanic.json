@@ -24,6 +24,7 @@
     "fire": {
       "grow": 7,
       "growLeaking": 4,
+      "out": 10,
       "engine": 0.8,
       "chassis": 1.4,
       "fromEngineBelow": 25,

@@ -69,8 +69,8 @@
         },
         "fire": {
           "type": "object",
-          "description": "Fires: they grow a level at a time (to three) until someone puts them out, burning the engine and the chassis.",
-          "required": ["grow", "growLeaking", "engine", "chassis", "fromEngineBelow", "fromEngine"],
+          "description": "Fires: they grow a level at a time (to three), burning the engine and the chassis, and go out on their own.",
+          "required": ["grow", "growLeaking", "out", "engine", "chassis", "fromEngineBelow", "fromEngine"],
           "additionalProperties": false,
           "properties": {
             "grow": {
@@ -84,6 +84,12 @@
               "minimum": 1,
               "maximum": 30,
               "description": "The same with a leaking tank."
+            },
+            "out": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "Seconds a fire burns before it goes out on its own. A fresh spark (a leaking tank hit again) starts the count again."
             },
             "engine": {
               "type": "number",

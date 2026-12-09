@@ -12,6 +12,7 @@ export function createSystems(
       leak: false,
       fire: 0,
       fireAge: 0,
+      fireT: 0,
       maxHp,
       tires: [1, 1, 1, 1],
       tireHp: [100, 100, 100, 100],

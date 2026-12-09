@@ -100,7 +100,6 @@ import { Input } from './gameplay/input.ts';
 import {
   GAMES,
   TASK_GAME,
-  botMechanic,
   breakAxle,
   breakTire,
   loseWheel,
@@ -880,8 +879,8 @@ function tick(dt: number, draw = true) {
       for (let s = 0; s < 4; s++) {
         const o = car.occ[s];
         if (o && o.kind === 'bot' && o.bot) {
-          if (s === 2 || (s === 1 && humanInCar)) continue;
-          (s === 0 ? botDrive : s === 3 ? botMechanic : botGun)(o.bot, dt);
+          if (s === 2 || s === 3 || (s === 1 && humanInCar)) continue; // (nobody works in the mechanic's seat)
+          (s === 0 ? botDrive : botGun)(o.bot, dt);
         }
       }
       updateSystems(car, dt, (target, amount) => damageCar(target, amount, null, 'fire'));

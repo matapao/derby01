@@ -3,6 +3,7 @@
   "atStart": 3,
   "every": [5, 9],
   "reach": 2.5,
+  "repair": { "fuel": 55, "fuelBelow": 90, "tyreBelow": 45, "crackAbove": 0.2 },
   "keep": { "edge": 3, "obstacles": 2.2, "cars": 10, "drops": 14 },
   "types": {
     "fuel": { "colour": "#ff7a1a", "ui": "#ff8f3d", "letter": "F" },

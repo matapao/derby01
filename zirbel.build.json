@@ -99,7 +99,7 @@
       "id": "drops",
       "file": "data/drops.json",
       "schema": "data/drops.schema.json",
-      "about": "Supply drops: how many, how often, how close a car must come, and their words and colours.",
+      "about": "Supply drops: how many, how often, how close a car must come, what each mends and when a car takes it, and their words and colours.",
       "how": ["More drops: raise max and atStart, or shorten every."]
     },
     {
@@ -254,7 +254,7 @@
     },
     {
       "path": "src/drops.ts",
-      "about": "Supply drops: where they land (drop pads, drop zones, else anywhere paved), what they give.",
+      "about": "Supply drops: where they land (drop pads, drop zones, else anywhere paved), what they mend.",
       "editable": true
     },
     {
