@@ -1,15 +1,11 @@
 import { requireValue } from '../required-fields.ts';
 import { currentCompetitionSummary } from '../competition.ts';
-import { gunAt, isGunSeat } from '../gameplay/guns.ts';
+import { gunAt } from '../gameplay/guns.ts';
 import { crew, sendCrew, resetCrew } from './crew.ts';
-import * as THREE from 'three';
 import type * as ZN from '/.skalet/net.js';
-import { damp } from '../core.ts';
 import { refreshOccupantVisuals, updatePlayerTag } from '../car.ts';
 import { G } from '../state.ts';
-import { gunMuzzle } from '../combat.ts';
-import { aimDir } from '../gameplay/geometry.ts';
-import { clampGunToArc, defaultGunYaw, makeBot, switchSeat } from '../control.ts';
+import { makeBot } from '../control.ts';
 import { DEFAULT_KITS, KIT_NAMES } from '../kit-data.ts';
 import { OBSTACLES } from '../world.ts';
 import { lifecycle } from '../lifecycle.ts';
@@ -184,65 +180,20 @@ export function hostControls(from: number, r: ZN.Reader): void {
   }
 }
 
-const _gunDir = new THREE.Vector3(),
-  _muzzle = new THREE.Vector3(),
-  _toAim = new THREE.Vector3();
-/** How far off the gun's line a crosshair may be (the turret camera sits a little behind and above it). */
-const AIM_CONE = Math.cos(0.35);
-
-/** A player on another screen drives their seat with their latest controls. Held keys let go if their link goes quiet. */
-export function driveRemote(h: Human, dt: number): void {
+/** A player on another screen drives their car with their latest controls (the gun fires by itself: autogun.ts).
+ *  Held keys let go if their link goes quiet. */
+export function driveRemote(h: Human, _dt: number): void {
   const car = h.car;
-  if (!car || !car.alive) return;
+  if (!car || !car.alive || h.seat !== 0) return;
   const c: Controls | null = h.frame && performance.now() - h.frameAt < 1000 ? h.frame : null;
-  if (h.seat === 0) {
-    if (G.state === 'playing' && c)
-      Object.assign(car.ctrl, {
-        throttle: c.throttle,
-        steer: c.steer,
-        handbrake: c.handbrake,
-        boost: c.boost,
-      });
-    else Object.assign(car.ctrl, { throttle: 0, steer: c ? c.steer : 0, handbrake: true, boost: false });
-    const gunSeat = c?.zoom ? 2 : 1,
-      otherSeat = c?.zoom ? 1 : 2;
-    gunAt(car, otherSeat).firing = false;
-    gunAt(car, otherSeat).zoom = 0;
-    const g = gunAt(car, gunSeat);
-    if (c) {
-      g.yaw = defaultGunYaw(car, gunSeat);
-      g.pitch = c.aimPitch;
-      clampGunToArc(car, gunSeat);
-      aimDir(g.yaw, g.pitch, _gunDir);
-      gunMuzzle(car, gunSeat, _muzzle);
-      _toAim.set(c.aimX, c.aimY, c.aimZ).sub(_muzzle);
-      const len = _toAim.length();
-      if (len > 2 && _toAim.dot(_gunDir) > len * AIM_CONE) g.aimPoint.set(c.aimX, c.aimY, c.aimZ);
-      else g.aimPoint.copy(_muzzle).addScaledVector(_gunDir, Math.max(len, 20));
-    }
-    g.firing = G.state === 'playing' && !!c && c.fire && !g.jam;
-    if (g.jam) h.jamSince ??= performance.now();
-    else delete h.jamSince;
-  } else if (isGunSeat(h.seat)) {
-    const g = gunAt(car, h.seat);
-    if (c) {
-      g.yaw = c.aimYaw;
-      g.pitch = c.aimPitch;
-      clampGunToArc(car, h.seat);
-      // the crosshair's point, as long as it lies along the gun: nobody shoots round corners
-      aimDir(g.yaw, g.pitch, _gunDir);
-      gunMuzzle(car, h.seat, _muzzle);
-      _toAim.set(c.aimX, c.aimY, c.aimZ).sub(_muzzle);
-      const len = _toAim.length();
-      if (len > 2 && _toAim.dot(_gunDir) > len * AIM_CONE) g.aimPoint.set(c.aimX, c.aimY, c.aimZ);
-      else g.aimPoint.copy(_muzzle).addScaledVector(_gunDir, Math.max(len, 20));
-    }
-    g.firing = !!c && c.fire && !g.jam;
-    g.zoom = damp(g.zoom, c && c.zoom ? 1 : 0, 14, dt);
-    if (g.jam)
-      h.jamSince ??= performance.now(); // clearing it takes a moment: see hostAsk
-    else delete h.jamSince;
-  }
+  if (G.state === 'playing' && c)
+    Object.assign(car.ctrl, {
+      throttle: c.throttle,
+      steer: c.steer,
+      handbrake: c.handbrake,
+      boost: c.boost,
+    });
+  else Object.assign(car.ctrl, { throttle: 0, steer: c ? c.steer : 0, handbrake: true, boost: false });
 }
 
 /** Asks a player may send: a few a second, with room for a short burst. */
@@ -258,12 +209,10 @@ function askAllowed(from: number, now: number): boolean {
   return true;
 }
 
-/** The largest ask, and how fast a person can really do things: clearing a jam, changing seat. */
-const ASK_MAX = 512,
-  UNJAM_MS = 600,
-  SWITCH_MS = 400;
+/** The largest ask. */
+const ASK_MAX = 512;
 
-/** A player asks for something only the host can do: change seat, clear a jam. */
+/** A player asks for something only the host can do: the round's state again, after a reload or lost messages. */
 export function hostAsk(from: number, r: ZN.Reader): void {
   const now = performance.now();
   if (!askAllowed(from, now) || r.left() > ASK_MAX) return; // charged first, and never read when too big
@@ -271,26 +220,6 @@ export function hostAsk(from: number, r: ZN.Reader): void {
   if (a['a'] === 'sync') {
     sendHello(from);
     sendCrew(from);
-    return;
-  } // a screen that reloaded, or lost messages
-  const h = G.remotes.find((x: Human) => x.peer === from && x.peerIndex === asInt(a['i'], 0, 3, 0));
-  if (!h || !h.car || !h.car.alive || !RUNNING.has(G.state)) return;
-  const car = h.car;
-  if (a['a'] === 'switch') {
-    const to = a['to'] === 1 || a['to'] === 2 ? a['to'] : undefined;
-    if (to !== undefined && (h.seat === 0 || h.seat === to)) return;
-    if (now - (h.switchAt ?? -1e9) < SWITCH_MS) return;
-    h.switchAt = now;
-    switchSeat(h, to); // tells everyone
-  } else if (a['a'] === 'unjam' && (h.seat === 0 || isGunSeat(h.seat))) {
-    const gunSeat = h.seat === 0 ? (h.frame?.zoom ? 2 : 1) : h.seat;
-    const g = gunAt(car, gunSeat);
-    if (g.jam && h.jamSince !== undefined && now - h.jamSince >= UNJAM_MS) {
-      g.jam = false;
-      g.overheat = false;
-      g.heat = Math.min(g.heat, 0.45);
-      delete h.jamSince;
-    }
   }
 }
 

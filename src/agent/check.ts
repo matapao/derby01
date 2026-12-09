@@ -102,9 +102,6 @@ export default function check(data: Record<string, unknown>): Report {
     arr(drops['every'])[1],
     'the shortest wait is longer than the longest',
   );
-  const bots = obj(data['bots']);
-  for (const k of ['unjam', 'rest'])
-    order('bots', `/${k}/0`, arr(bots[k])[0], arr(bots[k])[1], 'the shortest is longer than the longest');
   const car = obj(data['car']);
   order(
     'car',

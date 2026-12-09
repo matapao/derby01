@@ -1,8 +1,8 @@
 import { D } from './data.ts';
 
 export const ONBOARDING_KEY = 'derby01.onboarding';
-export const ONBOARDING_VERSION = '2'; // 2: one person per car, so a page on driving and one on the hood gun
-/** The guide's pages, in order: one person per car, who drives and fires the hood gun. */
+export const ONBOARDING_VERSION = '3'; // 2: one person per car; 3: the hood gun fires by itself
+/** The guide's pages, in order: one person per car, who drives; the hood gun fires by itself. */
 export interface OnboardingRole {
   id: 'drive' | 'shoot';
   title: string;
@@ -46,26 +46,12 @@ export function onboardingRoles(points: GuidePoints): readonly OnboardingRole[] 
     {
       id: 'shoot',
       title: 'Hood gun',
-      subtitle: 'It points where the car points.',
+      subtitle: 'It fires by itself when a car is in front.',
       responsibilities: [
-        'Aim by steering and tilt the gun up or down for range. Hit bodywork for damage or the roof radar for a bonus; paint on a windshield blocks the view.',
-        'Fire in short bursts: a hot gun sprays wider, and an overheated one stops until it cools.',
+        'Aim by driving: point the car at another car and the gun fires, leaning a little toward it. Hit bodywork for damage or the roof radar for a bonus; paint on a windshield blocks the view.',
+        'Held on a car too long, the gun overheats and stops until it cools.',
       ],
-      controls: [
-        {
-          device: 'Keyboard + mouse',
-          actions: 'Left click fires · move the mouse up/down to tilt.',
-        },
-        {
-          device: 'Keys only',
-          actions: 'Space or Enter fires (the handbrake too) · W/S or up/down tilt.',
-        },
-        { device: 'Gamepad', actions: 'RT fires (the gas too) · right stick tilts.' },
-        {
-          device: 'Touch / mouse only',
-          actions: 'Touch: no fire button yet. Mouse: left fires (the gas too).',
-        },
-      ],
+      controls: [],
       points: `Team points: ${points.damage} per enemy chassis damage · +${points.radarHit} radar hit · +${points.radar} radar destroyed.`,
     },
   ];
@@ -173,6 +159,7 @@ export function mountOnboarding(
   dialog.setAttribute('aria-labelledby', title.id);
   const subtitle = element('p');
   const responsibilities = element('ul');
+  const controlsTitle = element('h3', 'Controls');
   const controls = element('div');
   controls.className = 'guide-controls';
   const points = element('p');
@@ -186,7 +173,7 @@ export function mountOnboarding(
     title,
     subtitle,
     responsibilities,
-    element('h3', 'Controls'),
+    controlsTitle,
     controls,
     element('h3', 'Team points'),
     points,
@@ -213,6 +200,7 @@ export function mountOnboarding(
     title.textContent = role.title;
     subtitle.textContent = role.subtitle;
     responsibilities.replaceChildren(...role.responsibilities.map((text) => element('li', text)));
+    controlsTitle.hidden = controls.hidden = role.controls.length === 0; // (nothing to press for the gun)
     controls.replaceChildren(
       ...role.controls.map((control) => {
         const card = element('div');

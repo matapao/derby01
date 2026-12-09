@@ -236,7 +236,7 @@ test('chassis damage respects toughness, remaining health, phase and permanent f
 test('frame cleanup preserves held input while focus loss clears held and edge input', () => {
   const input = createInputState();
   input.keys.add('KeyW');
-  input.pressed.add('KeyC');
+  input.pressed.add('KeyV');
   Object.assign(input.mouse, { buttons: 1, pressed: 1, dx: 5, dy: -2, wheel: 1 });
   input.pads.push({ id: 'pad', buttons: [true], values: [1], axes: [1, 0] });
   input.padPrev.push([true]);

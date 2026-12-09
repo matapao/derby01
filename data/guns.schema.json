@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "guns.schema.json",
   "title": "derby01: the paintball markers",
-  "description": "Both turrets are paintball markers. The balls fly in an arc (the gun lofts them onto the crosshair) and every hit splats in the team's colour. The marker barely cools while firing, so holding the trigger overheats it in about three seconds, and a hot marker can jam until its gunner clears it.",
+  "description": "The paintball marker on the hood. It fires by itself while an opponent's car is in front (auto). The balls fly in an arc (the gun lofts them onto where it points) and every hit splats in the team's colour. The marker barely cools while firing, so firing on and on overheats it in about three seconds, and it waits until it has cooled.",
   "type": "object",
   "required": [
     "rate",
@@ -20,7 +20,8 @@
     "jamOnOverheat",
     "jamWhenHot",
     "zoomSpread",
-    "radar"
+    "radar",
+    "auto"
   ],
   "additionalProperties": false,
   "properties": {
@@ -28,7 +29,7 @@
       "type": "number",
       "minimum": 2,
       "maximum": 15,
-      "description": "Balls a second while the trigger is held."
+      "description": "Balls a second while the gun fires."
     },
     "dmg": {
       "type": "number",
@@ -70,7 +71,7 @@
       "type": "number",
       "minimum": 0.05,
       "maximum": 2,
-      "description": "Heat lost each second with the trigger let go."
+      "description": "Heat lost each second while the gun is not firing."
     },
     "coolFiring": {
       "type": "number",
@@ -137,6 +138,38 @@
           "minimum": 0,
           "maximum": 1.5,
           "description": "How close to the radar a roof hit must be to splash it, in metres."
+        }
+      }
+    },
+    "auto": {
+      "type": "object",
+      "description": "The gun fires by itself: at an opponent's car (and the radar on its roof) inside a cone ahead of the car, within range, with no building in between. Aiming is driving: the turret leans only part of the way toward the car. The same for players, agents and the CPU.",
+      "required": ["cone", "range", "assist", "hold"],
+      "additionalProperties": false,
+      "properties": {
+        "cone": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.6,
+          "description": "Half the cone's angle, in radians either side of the bonnet: 0.22 is about 13°."
+        },
+        "range": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 120,
+          "description": "How far ahead a car may be, in metres, for the gun to fire at it."
+        },
+        "assist": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "How far the turret leans toward the car in the cone: 0 stays on the bonnet's line, 1 points straight at the car (never past the turret's arc, car.json)."
+        },
+        "hold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Seconds the gun goes on firing after the car has left the cone or gone behind something."
         }
       }
     }

@@ -1,7 +1,13 @@
 import { requireValue } from './required-fields.ts';
 import { gameSoundtrack } from './game-soundtrack.ts';
 import { requiredElement, dataValue, setHtml } from './browser-dom.ts';
-import { beginCompetition, updateCompetition, finishCompetition, resetCompetition } from './competition.ts';
+import {
+  beginCompetition,
+  updateCompetition,
+  finishCompetition,
+  resetCompetition,
+  currentCompetitionSummary,
+} from './competition.ts';
 import { deviceInfo } from './gameplay/devices.ts';
 import { gunAt } from './gameplay/guns.ts';
 import type { Car } from './car-types.ts';
@@ -84,30 +90,14 @@ import {
 import { damageRadar, updateRadar } from './radar.ts';
 import { updateBurn } from './score.ts';
 import { updateBullets, updateGun } from './combat.ts';
+import { updateAutoGun } from './autogun.ts';
 import { carToWorld } from './gameplay/geometry.ts';
-import {
-  botDrive,
-  botGun,
-  defaultGunYaw,
-  endInputFrame,
-  makeBot,
-  pollPads,
-  switchSeat,
-  updateHumanControls,
-} from './control.ts';
+import { botDrive, defaultGunYaw, endInputFrame, makeBot, pollPads, updateHumanControls } from './control.ts';
 import { usesMouse } from './device-mode.ts';
 import { Input } from './gameplay/input.ts';
 import { breakAxle, breakTire, loseWheel, startFire, updateSystems } from './systems.ts';
 import { clearDrops, giveDrop, spawnDrop, updateDrops } from './drops.ts';
-import {
-  buildHud,
-  render,
-  setCenter,
-  updateAimPoints,
-  updateCamera,
-  updateHud,
-  updateScores,
-} from './views.ts';
+import { buildHud, render, setCenter, updateCamera, updateHud, updateScores } from './views.ts';
 import { withSeed } from './net/seeded.ts';
 import { currentRole, isNetHost, isReplica } from './net/role.ts';
 import { peerOfSlot } from './net/protocol.ts';
@@ -876,14 +866,9 @@ function tick(dt: number, draw = true) {
     for (const h of G.humans) updateHumanControls(h, dt);
     for (const h of G.remotes) driveRemote(h, dt);
     for (const car of G.cars) {
-      const humanInCar = car.occ.some((o) => o?.kind === 'human');
-      for (let s = 0; s < car.occ.length; s++) {
-        const o = car.occ[s];
-        if (o && o.kind === 'bot' && o.bot) {
-          if (s === 2 || (s === 1 && humanInCar)) continue;
-          (s === 0 ? botDrive : botGun)(o.bot, dt);
-        }
-      }
+      const driver = car.occ[0];
+      if (driver?.kind === 'bot' && driver.bot) botDrive(driver.bot, dt); // the seats behind are nobody's
+      updateAutoGun(car, dt); // every driver's gun fires by itself
       updateSystems(car, dt, (target, amount) => damageCar(target, amount, null, 'fire'));
       if (G.state === 'countdown') Object.assign(car.ctrl, { throttle: 0, handbrake: true, boost: false });
     }
@@ -921,7 +906,6 @@ function tick(dt: number, draw = true) {
   if (!draw) return;
   for (const car of G.cars) syncCarVisual(car, dt);
   for (const h of G.humans) updateCamera(h, dt);
-  updateAimPoints();
   drawBalls();
   render(dt);
   updateHud(dt);
@@ -1083,7 +1067,6 @@ function debugHandle() {
     toMenu,
     tick,
     defaultSetup,
-    switchSeat,
     damageCar,
     hitCar,
     Input,
@@ -1122,6 +1105,10 @@ function debugHandle() {
     buildArena,
     get nav() {
       return NAV;
+    },
+    /** The last round's report: shots, hits and points per team and player. */
+    get competition() {
+      return currentCompetitionSummary();
     },
     get obstacles() {
       return OBSTACLES;

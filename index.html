@@ -1305,8 +1305,8 @@
         font: 400 21px/1 var(--display);
         letter-spacing: 1px;
       }
-      /* everyone: the menu up in the left corner, the seat in the right one */
-      #touch[data-seat] :is(.t-pause, .t-seat) {
+      /* everyone: the menu up in the left corner */
+      #touch[data-seat] .t-pause {
         display: grid;
       }
       #touch .t-pause {
@@ -1327,12 +1327,6 @@
       #touch .t-pause.on::before {
         filter: none;
       }
-      #touch .t-seat {
-        right: calc(var(--sr) + 8px);
-        top: calc(var(--st) + 8px);
-        width: calc(var(--tu) * 1.5);
-        height: calc(var(--tu) * 0.86);
-      }
       /* the driver: the left thumb steers wherever it lands; the right one has the pedals, and slides between them */
       #touch[data-seat='drive'] :is(.t-cam, .t-gas, .t-brake, .t-nitro, .t-hand) {
         display: grid;
@@ -1341,7 +1335,7 @@
         display: flex;
       }
       #touch .t-cam {
-        right: calc(var(--sr) + 16px + var(--tu) * 1.5);
+        right: calc(var(--sr) + 8px);
         top: calc(var(--st) + 8px);
         width: calc(var(--tu) * 1.3);
         height: calc(var(--tu) * 0.86);
@@ -1416,26 +1410,6 @@
       }
       #touch .t-steer.on i {
         background: var(--hot);
-      }
-      /* a gunner: drag anywhere to aim, hold FIRE (it aims as it slides too) */
-      #touch[data-seat='gun'] :is(.t-fire, .t-zoom) {
-        display: grid;
-      }
-      #touch .t-fire {
-        right: calc(var(--sr) + 16px);
-        bottom: calc(var(--sb) + 16px);
-        width: calc(var(--tu) * 2);
-        height: calc(var(--tu) * 2);
-        color: #ffb0a8;
-      }
-      #touch[data-jam] .t-fire {
-        opacity: 0.4;
-      }
-      #touch .t-zoom {
-        right: calc(var(--sr) + 16px + var(--tu) * 0.3);
-        bottom: calc(var(--sb) + 28px + var(--tu) * 2);
-        width: calc(var(--tu) * 1.4);
-        height: calc(var(--tu) * 0.9);
       }
 
       /* The HUD of whoever plays by touch makes room for the thumbs: the radar up top, the read-outs between them. */
@@ -1679,7 +1653,8 @@
           <h1>DERBY</h1>
           <p>
             Paintball demolition derby. One player per car: you drive, and the paintball gun on the hood fires
-            where the car points. Ram, drift and paint the others; the computer drives the cars nobody takes.
+            by itself when a car is in front. Ram, drift and paint the others; the computer drives the cars
+            nobody takes.
           </p>
         </div>
         <section class="cover-credits" aria-labelledby="coverCreditsTitle">
@@ -1812,16 +1787,14 @@
             <tr>
               <td></td>
               <th scope="col">Drive</th>
-              <th scope="col">Hood gun (it points where the car points)</th>
               <th scope="col">Pause</th>
             </tr>
             <tr>
               <th scope="row">Keyboard + Mouse</th>
               <td>
                 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Space</kbd> handbrake ·
-                <kbd>Shift</kbd> nitro · <kbd>V</kbd> cockpit / chase cam
+                <kbd>Shift</kbd> nitro · <kbd>V</kbd> cockpit / chase cam · the mouse looks round
               </td>
-              <td><kbd>Left click</kbd> fire · move the mouse up / down to tilt the gun</td>
               <td><kbd>Esc</kbd></td>
             </tr>
             <tr>
@@ -1830,19 +1803,16 @@
                 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>Space</kbd> handbrake ·
                 <kbd>Shift</kbd> nitro · <kbd>V</kbd> camera
               </td>
-              <td><kbd>Space</kbd> fires too · <kbd>W</kbd>/<kbd>S</kbd> tilt the gun</td>
               <td><kbd>Esc</kbd></td>
             </tr>
             <tr>
               <th scope="row">Keys: Arrows</th>
               <td>Arrows · <kbd>Enter</kbd> handbrake · <kbd>R-Shift</kbd> nitro · <kbd>,</kbd> camera</td>
-              <td><kbd>Enter</kbd> fires too · <kbd>↑</kbd>/<kbd>↓</kbd> tilt the gun</td>
               <td><kbd>Esc</kbd></td>
             </tr>
             <tr>
               <th scope="row">Mouse only</th>
               <td>Move = steer · <kbd>Left</kbd> gas · <kbd>Right</kbd> brake</td>
-              <td><kbd>Left</kbd> fires too · move up / down to tilt the gun</td>
               <td><kbd>Esc</kbd></td>
             </tr>
             <tr>
@@ -1851,7 +1821,6 @@
                 Left stick steer · <kbd>RT</kbd> gas · <kbd>LT</kbd> brake · <kbd>A</kbd> handbrake ·
                 <kbd>X</kbd> nitro · <kbd>B</kbd> camera
               </td>
-              <td><kbd>RT</kbd> fires too · right stick tilts the gun</td>
               <td><kbd>Start</kbd></td>
             </tr>
             <tr>
@@ -1860,15 +1829,14 @@
                 Left thumb steers · <kbd>Gas</kbd> <kbd>Brake</kbd> <kbd>Nitro</kbd>
                 <kbd>Handbrake</kbd> under the right thumb (slide between them) · <kbd>Cam</kbd> camera
               </td>
-              <td>No fire button yet</td>
               <td><kbd>❚❚</kbd></td>
             </tr>
           </table>
           <div class="about">
             <p>
-              One person per car: the driver. The paintball gun on the hood points where the car points, so
-              you aim by steering and tilt the gun up or down for range. The computer drives the cars nobody
-              takes.
+              One person per car: the driver. The paintball gun on the hood fires by itself when another car
+              is in front of yours and nothing is in the way, so you aim by driving at them. The computer
+              drives the cars nobody takes.
             </p>
             <p>
               Every car is built its own way (stock, rally, drift, sport or muscle: pick it next to the car's
@@ -1877,10 +1845,10 @@
               trees break into logs you can shove about.
             </p>
             <p>
-              The gun fires paintballs in an arc (it lobs them onto your crosshair) that splat over cars, the
+              The gun leans a little toward the car in front and lobs paintballs that splat over cars, the
               ground and the buildings. Paint on the windshield blocks the view until the wipers clear it. The
-              gun heats up while firing: a hot gun sprays wider, and an overheated one stops until it cools,
-              so fire in bursts. Hits crack the windows, dent the panels and tear the rubber bumpers off.
+              gun heats up while firing: a hot gun sprays wider, and one held on a car too long overheats and
+              stops until it cools. Hits crack the windows, dent the panels and tear the rubber bumpers off.
             </p>
             <p>
               A fire burns the car for a few seconds, then goes out. Supply drops (fuel, tyres, bumpers,
@@ -1923,18 +1891,15 @@
     <div id="feed"></div>
     <div id="center"></div>
 
-    <!-- Touch controls (src/touch.ts): laid out for the seat of whoever plays by touch, over their view -->
+    <!-- Touch controls (src/touch.ts): the driver's, over the view of whoever plays by touch -->
     <div id="touch" hidden>
       <div class="t-steer" aria-hidden="true"><i></i></div>
       <button type="button" tabindex="-1" class="tb t-pause" data-touch="pause" aria-label="Pause"></button>
-      <button type="button" tabindex="-1" class="tb t-seat" data-touch="seat">Seat</button>
       <button type="button" tabindex="-1" class="tb t-cam" data-touch="cam" aria-label="Camera">Cam</button>
       <button type="button" tabindex="-1" class="tb t-hand" data-pedal="hand">Hand&shy;brake</button>
       <button type="button" tabindex="-1" class="tb t-nitro" data-pedal="nitro">Nitro</button>
       <button type="button" tabindex="-1" class="tb t-brake" data-pedal="brake">Brake</button>
       <button type="button" tabindex="-1" class="tb t-gas big" data-pedal="gas">Gas</button>
-      <button type="button" tabindex="-1" class="tb t-zoom" data-touch="zoom">Zoom</button>
-      <button type="button" tabindex="-1" class="tb t-fire big" data-touch="fire">Fire</button>
     </div>
 
     <script type="module" src="main.js"></script>

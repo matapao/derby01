@@ -40,11 +40,6 @@ export interface BotState {
   retarget: number;
   stuckT: number;
   reverseT: number;
-  burstT: number;
-  think: number;
-  wob: THREE.Vector3;
-  wobT: number;
-  aim: THREE.Vector3;
   prog?: { x: number; z: number; t: number } | null;
   escape?: { x: number; z: number; until: number };
   dropT?: number;
@@ -59,7 +54,6 @@ export interface BotState {
   revBlock?: number;
   fwdT?: number;
   fwdSteer?: number;
-  unjamT?: number | null;
 }
 export type Occupant = { kind: 'human'; h: Human } | { kind: 'bot'; bot?: BotState }; // replicas only need the bot marker
 export interface Car extends VehicleState {

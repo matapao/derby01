@@ -7,7 +7,6 @@ import {
 } from './browser-input-lifecycle.ts';
 import { requiredElement, dataValue } from './browser-dom.ts';
 import { deviceInfo } from './gameplay/devices.ts';
-import { gunAt } from './gameplay/guns.ts';
 import type { Viewport } from './hud-types.ts';
 import type { LocalHuman } from './human-types.ts';
 import type { ControlFrame } from './gameplay/input.ts';
@@ -21,14 +20,13 @@ import { isReplica } from './net/role.ts';
 // =====================================================================
 //  Touch: phones and tablets
 //  Touch is a device like the keys and the gamepads (DEVICES.touch). Whoever plays by touch gets
-//  controls laid out for their seat, over their view: the driver's left thumb steers and the right
-//  one works the pedals; a gunner drags to aim and holds FIRE. readControls() turns them into the same control frame as every other device's, so touch
+//  the driver's controls over their view: the left thumb steers and the right one works the pedals (the
+//  gun fires by itself). readControls() turns them into the same control frame as every other device's, so touch
 //  plays the same offline, on the host and on other screens. The pointer handlers only record what
 //  the fingers do: each frame reads that (readTouch) and draws the controls (syncTouch).
 // =====================================================================
 const STEER_SIDE = 0.45; // the driver's left part of the view, where a thumb steers
 const STEER_DEAD = 0.08; // how much of the steering knob's reach steers nothing
-const LOOK = 0.0048; // how far a turret turns for a pixel dragged (radians)
 
 // ---------------------------------------------------------------------
 //  Which device: the touch screen, and the last device used
@@ -199,14 +197,11 @@ function keepAwake(): void {
 const root = requiredElement('#touch', HTMLElement);
 const part = (sel: string): HTMLElement => requiredElement(sel, HTMLElement, root);
 const steerBase = part('.t-steer'),
-  steerKnob = part('.t-steer i'),
-  seatButton = part('.t-seat');
+  steerKnob = part('.t-steer i');
 const pedals = [...root.querySelectorAll<HTMLElement>('[data-pedal]')];
 // everything that lights up while it's held, by name
 const lights: [HTMLElement, string][] = [
   ...pedals.map((p): [HTMLElement, string] => [p, dataValue(p, 'pedal')]),
-  [part('.t-fire'), 'fire'],
-  [part('.t-zoom'), 'zoom'],
   [steerBase, 'steer'],
 ];
 
@@ -217,7 +212,7 @@ const view: { h: LocalHuman | null; seat: string; vp: Viewport } = {
   vp: { x: 0, y: 0, w: 1, h: 1 },
 };
 
-type Kind = 'none' | 'button' | 'steer' | 'pedal' | 'look' | 'fire';
+type Kind = 'none' | 'button' | 'steer' | 'pedal' | 'look';
 interface Finger {
   kind: Kind;
   x: number;
@@ -284,15 +279,14 @@ root.addEventListener('pointerdown', (e) => {
   if (pedal) {
     f.kind = 'pedal';
     f.pedal = dataValue(pedal, 'pedal');
-  } else if (button?.dataset['touch'] === 'fire') f.kind = 'fire';
-  else if (button) {
+  } else if (button) {
     f.kind = 'button';
     presses.add(dataValue(button, 'touch'));
     if (button.dataset['touch'] === 'pause') Input.pressed.add('Escape'); // it does what Esc does (flow.ts)
   } else if (view.seat === 'drive' && x - vp.x < vp.w * STEER_SIDE) {
     f.kind = 'steer';
     f.reach = Math.max(20, (steerBase.offsetWidth - steerKnob.offsetWidth) / 2);
-  } else if (view.seat === 'drive' || view.seat === 'gun') f.kind = 'look';
+  } else if (view.seat === 'drive') f.kind = 'look';
   fingers.set(e.pointerId, f);
 });
 
@@ -301,10 +295,10 @@ root.addEventListener('pointermove', (e) => {
   if (!f) return;
   const x = e.clientX,
     y = e.clientY;
-  if (f.kind === 'look' || f.kind === 'fire') {
+  if (f.kind === 'look') {
     look.dx += x - f.x;
     look.dy += y - f.y;
-  } // (FIRE aims as it slides)
+  }
   f.x = x;
   f.y = y;
   if (f.kind === 'pedal') {
@@ -338,16 +332,15 @@ bindInputFocusLoss(window, document, () => document.hidden, letGo);
 // ---------------------------------------------------------------------
 //  Every frame: the control frame, and the controls drawn
 // ---------------------------------------------------------------------
-const seatOf = (h: LocalHuman): string => (h.dead || !h.car.alive ? 'out' : h.seat === 0 ? 'drive' : 'gun');
+const seatOf = (h: LocalHuman): string => (h.dead || !h.car.alive ? 'out' : 'drive');
 
-/** The touch screen as one control frame (control.ts readControls): each seat reads the fields it needs. */
+/** The touch screen as one control frame (control.ts readControls): the driver's. */
 export function readTouch(h: LocalHuman, out: ControlFrame, _dt: number): void {
   const seat = seatOf(h);
   let gas = false,
     brake = false,
     hand = false,
     nitro = false,
-    fire = false,
     steer: Finger | null = null;
   for (const f of fingers.values()) {
     if (f.kind === 'pedal') {
@@ -355,10 +348,8 @@ export function readTouch(h: LocalHuman, out: ControlFrame, _dt: number): void {
       brake ||= f.pedal === 'brake';
       hand ||= f.pedal === 'hand';
       nitro ||= f.pedal === 'nitro';
-    } else if (f.kind === 'fire') fire = true;
-    else if (f.kind === 'steer') steer = f;
+    } else if (f.kind === 'steer') steer = f;
   }
-  out.switchP = presses.has('seat');
   if (seat === 'drive') {
     out.throttle = (gas ? 1 : 0) - (brake ? 1 : 0);
     out.handbrake = hand;
@@ -370,14 +361,6 @@ export function readTouch(h: LocalHuman, out: ControlFrame, _dt: number): void {
     }
     out.camP = presses.has('cam');
     out.orbit = look.dx; // a drag on the right looks round in the chase camera
-    return;
-  }
-  if (seat === 'gun') {
-    if (presses.has('zoom')) touchInput.zoomed = !touchInput.zoomed;
-    out.dYaw = -look.dx * LOOK;
-    out.dPitch = -look.dy * LOOK;
-    out.fire = fire;
-    out.zoom = touchInput.zoomed;
   }
 }
 
@@ -388,7 +371,7 @@ export function endTouchFrame(): void {
 }
 
 // What was last written to the page, so that a frame writes only what changed.
-const shown = { on: false, layout: '', lit: '', base: '', knob: '', seat: '', full: null as boolean | null };
+const shown = { on: false, layout: '', lit: '', base: '', knob: '', full: null as boolean | null };
 
 /** Every frame (views.ts updateHud): the controls for the seat of whoever plays by touch, over their view. */
 export function syncTouch(): void {
@@ -410,14 +393,13 @@ export function syncTouch(): void {
     view.seat = '';
     return;
   }
-  const seat = seatOf(h),
-    jam = seat === 'gun' && gunAt(h.car, h.seat).jam;
+  const seat = seatOf(h);
   if (h !== view.h || seat !== view.seat) letGo(); // held gestures belong to the previous owner/seat
   view.h = h;
   view.seat = seat;
   view.vp = h.vp;
   const vp = h.vp,
-    layout = `${seat} ${jam} ${vp.x} ${vp.y} ${vp.w} ${vp.h}`;
+    layout = `${seat} ${vp.x} ${vp.y} ${vp.w} ${vp.h}`;
   if (layout !== shown.layout) {
     shown.layout = layout;
     boxes = null;
@@ -428,21 +410,13 @@ export function syncTouch(): void {
       height: vp.h + 'px',
     });
     root.dataset['seat'] = seat;
-    root.toggleAttribute('data-jam', jam);
-  }
-  const label = seat === 'out' ? 'View' : 'Seat'; // wrecked: watch another car
-  if (label !== shown.seat) {
-    shown.seat = label;
-    seatButton.textContent = label;
   }
   // what's held lights up; the steering comes to the thumb
   const lit = new Set<string>(),
     steer = [...fingers.values()].find((f) => f.kind === 'steer');
   for (const f of fingers.values()) {
     if (f.kind === 'pedal' && f.pedal) lit.add(f.pedal);
-    else if (f.kind === 'fire') lit.add('fire');
   }
-  if (touchInput.zoomed) lit.add('zoom');
   if (steer) lit.add('steer');
   const litKey = [...lit].join(' ');
   if (litKey !== shown.lit) {

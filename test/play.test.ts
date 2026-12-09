@@ -194,53 +194,30 @@ test("a driver's action becomes the controls the host reads", () => {
   assert.equal(readControls(new Reader().set(last.bytes, 0, last.bytes.length))![0]![1].throttle, 0);
 });
 
-test("actions that don't fit the seat are refused with a reason", () => {
+test("actions that don't fit are refused with a reason", () => {
   const net = new FakeNet(),
     s = session(net);
   replay(net);
-  const seat = (s.observe() as any).you.seat;
   assert.match((s.act({ jump: true }) as any).error, /no such field/);
   assert.match((s.act({ throttle: 'fast' }) as any).error, /numbers/);
-  assert.match((s.act({ seat: 'roof' }) as any).error, /driver, hood or trunk/);
-  if (seat === 'driver') assert.match((s.act({ fire: true }) as any).error, /gunners/);
-  else assert.match((s.act({ throttle: 1 }) as any).error, /driver/);
+  assert.match((s.act({ fire: true }) as any).error, /no such field: fire/);
+  assert.match((s.act({ seat: 'hood' }) as any).error, /no such field: seat/);
+  assert.match((s.act({ toward: { car: 'x' } }) as any).error, /a target is/);
+  (s as any).mine = null; // no car yet
+  assert.match((s.act({ throttle: 1 }) as any).error, /no car to drive yet/);
 });
 
-test('a jam takes the time its directions take to press', () => {
+test('it never asks the host for a seat or to unjam: the gun fires by itself', () => {
   const net = new FakeNet(),
     s = session(net);
   replay(net);
-  const me = (s.observe() as any).you.car as number;
-  (s as any).mine = { car: me, seat: 1 };
-  const snap = (s as any).snap;
-  snap.cars[me].guns[0].jam = true;
-  (s as any).snapAt = now;
-  assert.deepEqual(s.act({ unjam: true }), { ok: true });
   net.sent = [];
-  tick(s, 1000);
-  assert.equal(net.asks().filter((a) => a['a'] === 'unjam').length, 0);
-  tick(s, 600);
-  assert.equal(net.asks().filter((a) => a['a'] === 'unjam').length, 1);
-});
-
-test('changing seat asks the host, never quicker than it takes them', () => {
-  const net = new FakeNet(),
-    s = session(net);
-  replay(net);
-  const o = s.observe() as any,
-    target = o.you.seat === 'hood' ? 'driver' : 'hood';
-  net.sent = [];
-  assert.deepEqual(s.act({ seat: target }), { ok: true });
+  s.act({ throttle: 1, steer: 0.3 });
   tick(s, 2000);
-  const times: number[] = [];
-  let t = 0;
-  for (const m of net.sent) {
-    if (m.type === MSG.ask && JSON.parse(new TextDecoder().decode(m.bytes))['a'] === 'switch') times.push(t);
-    if (m.type === MSG.ctrl) t += 33;
-  }
-  assert.ok(times.length >= 1 && times.length <= 3);
-  for (let i = 1; i < times.length; i++)
-    assert.ok(times[i]! - times[i - 1]! >= 600, `${times[i]! - times[i - 1]!} ms apart`);
+  assert.deepEqual(
+    net.asks().filter((a) => a['a'] !== 'sync'),
+    [],
+  );
 });
 
 test('a host of another version, and messages too big, are ignored', () => {

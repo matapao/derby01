@@ -5,8 +5,8 @@ import { launchChrome } from '@zirbel/engineering/browser';
 /**
  * The play adapter against a real host: the game's page in headless Chrome as the space's host
  * (map 8411, started at once), and the adapter in this process as an ordinary seat over the net
- * module. It drives, steers toward a car, changes seat, aims and fires, and clears a jam, checking each
- * on the host's own game state. It also records what the host sent, for test/play.test.ts.
+ * module. It drives and steers toward a point, and its hood gun fires by itself at a car in front and
+ * not at one behind, checking each on the host's own game state. It also records what the host sent, for test/play.test.ts.
  *
  *   node tools/build.ts --zirbel && node test/live/play-live.ts <page link> <agent link> [--record test/fixtures/messages.json]
  *
@@ -165,8 +165,12 @@ try {
     Math.hypot(p1[0]! - p0[0]!, p1[1]! - p0[1]!) > 3,
     `${Math.hypot(p1[0]! - p0[0]!, p1[1]! - p0[1]!).toFixed(1)} m`,
   );
-  const wrong = session.act({ aim: { car: 0 } }) as any;
-  check("a driver can't aim", !wrong.ok && /gunner/.test(wrong.error), wrong.error);
+  const wrong = session.act({ fire: true }) as any;
+  check(
+    'there is nothing to fire with: the gun fires by itself',
+    !wrong.ok && /no such field/.test(wrong.error),
+    wrong.error,
+  );
   // toward a point on a street a little way off: the car gets near it (a point stays put, a car doesn't).
   // First back off whatever the straight run ended against.
   session.act({ throttle: -1 });
@@ -199,50 +203,53 @@ try {
   );
   session.act({});
 
-  // the hood gun
-  check('it asks to change seat', (session.act({ seat: 'hood' }) as any).ok);
-  check('it sits at the hood gun', await until('hood', () => obs().you?.seat === 'hood', 10000));
-  const hp0 = await A.evaluate<number[]>('derby.G.cars.map((c) => c.hp)'),
-    gun0 = await A.evaluate<number>('derby.G.stats.gun || 0');
-  const tg =
-    (obs().gun?.targets as any[] | undefined)?.find((t) => t.inArc) ??
-    (obs().gun?.targets as any[] | undefined)?.[0];
-  check('it sees targets from its gun', !!tg, JSON.stringify(obs().gun));
-  session.act({ aim: { car: tg.car }, fire: true });
-  await gameWait(4);
+  // the hood gun fires by itself: at a car parked in front, never at one behind
+  const other = (await A.evaluate<number>(
+    `derby.G.cars.findIndex((c) => c.idx !== ${me} && c.alive && c.team !== derby.G.cars[${me}].team)`,
+  ))!;
+  const park = (ahead: number) =>
+    A.evaluate(`(() => {
+      const me = derby.G.cars[${me}], o = derby.G.cars[${other}];
+      me.vel.set(0, 0, 0);
+      o.pos.set(me.pos.x + Math.sin(me.yaw) * ${ahead}, me.pos.y, me.pos.z + Math.cos(me.yaw) * ${ahead});
+      o.vel.set(0, 0, 0);
+      o.yaw = me.yaw;
+    })()`);
+  const firingFor = async (ahead: number, s: number) => {
+    let shots = 0;
+    const g = await gameTime();
+    while ((await gameTime()) - g < s) {
+      await park(ahead);
+      if (await A.evaluate<boolean>(`derby.G.cars[${me}].gun[1].firing`)) shots++;
+      await sleep(200);
+    }
+    return shots;
+  };
+  session.act({ handbrake: true });
+  check('the gun is quiet with a car behind', (await firingFor(-12, 2)) === 0);
+  const gun0 = await A.evaluate<number>('derby.G.stats.gun || 0');
+  check('the gun fires by itself at a car in front', (await firingFor(12, 3)) > 0);
   const gunDamage = (await A.evaluate<number>('derby.G.stats.gun || 0')) - gun0;
-  const ev = session.events() as any[];
-  const hp1 = await A.evaluate<number[]>('derby.G.cars.map((c) => c.hp)');
+  check('its paint did damage on the host', gunDamage > 0, `${gunDamage.toFixed(1)} damage by paint`);
   check(
-    'the hood gun fired on the host, and its paint did damage',
-    gunDamage > 0,
-    `${gunDamage.toFixed(1)} damage by paint`,
+    'the agent sees its gun',
+    typeof obs().driver?.gun?.heat === 'number',
+    JSON.stringify(obs().driver?.gun),
   );
+  await firingFor(12, 3);
   check(
-    'the paint landed',
-    ev.some((e) => e.type === 'hit') || hp1[tg.car]! < hp0[tg.car]!,
-    `target hp ${hp0[tg.car]} -> ${hp1[tg.car]}, ${ev.filter((e) => e.type === 'hit').length} hits`,
+    'held on the car, it overheats and stops',
+    await A.evaluate<boolean>(`derby.G.cars[${me}].gun[1].overheat && !derby.G.cars[${me}].gun[1].firing`),
   );
-  session.act({ aim: { car: tg.car } });
-  // a jam: cleared after its time, and not before
-  await A.evaluate(`(() => { const g = derby.G.cars[${me}].gun[1]; g.jam = true; g.firing = false; })()`);
-  await until('jam seen', () => obs().gun?.jam === true, 5000);
-  check('a jam is cleared with unjam', (session.act({ unjam: true }) as any).ok);
-  await sleep(700);
-  check('not at once', await A.evaluate<boolean>(`derby.G.cars[${me}].gun[1].jam`));
-  await sleep(1500);
-  check(
-    'but after about a second and a half',
-    !(await A.evaluate<boolean>(`derby.G.cars[${me}].gun[1].jam`)),
-  );
+  session.act({});
 
   const all = session.events() as any[];
   check(
     'events tell what happened',
-    all.some((e) => e.type === 'seat'),
+    all.some((e) => e.type === 'round' || e.type === 'hit'),
     [...new Set(all.map((e) => e.type))].join(', '),
   );
-  console.log('a view from the hood gun:', JSON.stringify(obs()).slice(0, 900));
+  console.log('what the agent sees:', JSON.stringify(obs()).slice(0, 900));
   check('the host sends its effect batches', fxBatches > 0, `${fxBatches} batches`);
   const errors = A.console.filter((l) => /^error|TypeError|ReferenceError/i.test(l));
   check('the host page had no errors', errors.length === 0, errors.slice(0, 3).join(' | '));

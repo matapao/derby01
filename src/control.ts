@@ -2,20 +2,17 @@ import { requireValue } from './required-fields.ts';
 import { bindInputFocusLoss } from './browser-input-lifecycle.ts';
 import { gunAt, gunKey } from './gameplay/guns.ts';
 import { usesMouse } from './device-mode.ts';
-import type { Human, LocalHuman } from './human-types.ts';
+import type { LocalHuman } from './human-types.ts';
 import type { BotState, Car, Occupant } from './car-types.ts';
 import { Input, finishInputFrame, releaseInput, type ControlFrame } from './gameplay/input.ts';
-import * as THREE from 'three';
-import { GUN, MAX_HP, TURRETS, _v1, clamp, damp, pick, rand, wrapPi } from './core.ts';
+import { MAX_HP, TURRETS, _v1, clamp, pick, rand, wrapPi } from './core.ts';
 import { NAV, OBSTACLES, arenaNormal, arenaSDF, navStep, renderer, segmentClear } from './world.ts';
 import { G } from './state.ts';
 import { SFX } from './audio.ts';
-import { _dir, _muz, gunMuzzle } from './combat.ts';
-import { aimDir } from './gameplay/geometry.ts';
 import { dropWanted } from './drops.ts';
 import { lifecycle } from './lifecycle.ts';
 import { endTouchFrame, nextDevice, notePads, readTouch, useDevice } from './touch.ts';
-import { D, onData } from './data.ts';
+import { D } from './data.ts';
 
 // =====================================================================
 //  Input
@@ -116,19 +113,6 @@ export function endInputFrame() {
   endTouchFrame();
 }
 
-let MOUSE_SENS = 0.0022,
-  KEY_YAW = 1.7,
-  KEY_PITCH = 1.1,
-  PAD_YAW = 2.8,
-  PAD_PITCH = 1.8; // (data/controls.json)
-onData(() => {
-  const c = D.controls;
-  MOUSE_SENS = c.mouse;
-  KEY_YAW = c.keys.yaw;
-  KEY_PITCH = c.keys.pitch;
-  PAD_YAW = c.pad.yaw;
-  PAD_PITCH = c.pad.pitch;
-});
 const deadzone = (v: number, d = D.controls.pad.deadzone) =>
   Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d);
 
@@ -140,12 +124,6 @@ export function readControls(h: LocalHuman, dt: number): ControlFrame {
     handbrake: false,
     boost: false,
     orbit: 0,
-    dYaw: 0,
-    dPitch: 0,
-    fire: false,
-    zoom: false,
-    switchP: false,
-    seatTo: null,
     camP: false,
   };
   if (G.menuOpen) return out; // online the game goes on behind the menu: hands off meanwhile
@@ -163,7 +141,6 @@ export function readControls(h: LocalHuman, dt: number): ControlFrame {
             right: 'ArrowRight',
             act: 'Enter',
             alt: 'ShiftRight',
-            seat: 'Period',
             cam: 'Comma',
           }
         : {
@@ -173,7 +150,6 @@ export function readControls(h: LocalHuman, dt: number): ControlFrame {
             right: 'KeyD',
             act: 'Space',
             alt: 'ShiftLeft',
-            seat: 'KeyC',
             cam: 'KeyV',
           };
     const ax = (k(K.right) ? 1 : 0) - (k(K.left) ? 1 : 0),
@@ -182,25 +158,9 @@ export function readControls(h: LocalHuman, dt: number): ControlFrame {
     out.steer = ax;
     out.handbrake = k(K.act);
     out.boost = k(K.alt);
-    out.switchP = false;
-    out.seatTo = null;
     out.camP = kp(K.cam);
-    if (dev === 'kbm') {
-      out.dYaw = -m.dx * MOUSE_SENS;
-      out.dPitch = -m.dy * MOUSE_SENS;
-      out.fire = !!(m.buttons & 1) || (h.seat !== 0 && k(K.act));
-      out.zoom = !!(m.buttons & 4);
-      out.orbit = m.dx;
-    } else {
-      out.dYaw = -ax * KEY_YAW * dt;
-      out.dPitch = ay * KEY_PITCH * dt;
-      out.fire = k(K.act);
-    }
+    if (dev === 'kbm') out.orbit = m.dx; // the mouse looks round
   } else if (dev === 'mouse') {
-    out.dYaw = -m.dx * MOUSE_SENS;
-    out.dPitch = -m.dy * MOUSE_SENS;
-    out.fire = !!(m.buttons & 1);
-    out.switchP = !!(m.pressed & 2);
     if (h.seat === 0) h.mouseSteer = clamp((h.mouseSteer || 0) + m.dx * 0.004, -1, 1); // (steering only builds up in the driver's seat)
     out.steer = h.mouseSteer || 0;
     out.throttle = (m.buttons & 1 ? 1 : 0) - (m.buttons & 4 ? 1 : 0);
@@ -215,23 +175,13 @@ export function readControls(h: LocalHuman, dt: number): ControlFrame {
       bp = (i: number) => !!p.buttons[i] && !prev[i],
       val = (i: number) => p.values[i] || 0;
     const lx = deadzone(p.axes[0] || 0),
-      ly = deadzone(p.axes[1] || 0),
-      rx = deadzone(p.axes[2] || 0),
-      ry = deadzone(p.axes[3] || 0);
+      rx = deadzone(p.axes[2] || 0);
     out.steer = Math.sign(lx) * Math.abs(lx) ** 1.4;
     out.throttle = val(7) - val(6) || (btn(12) ? 1 : 0) - (btn(13) ? 1 : 0);
     out.handbrake = btn(0);
     out.boost = btn(2);
     out.camP = bp(1);
-    out.switchP = bp(3);
-    out.orbit = rx * 14;
-    const useR = Math.abs(rx) + Math.abs(ry) > 0.05;
-    const sx = useR ? rx : lx,
-      sy = useR ? ry : ly;
-    out.dYaw = -Math.sign(sx) * Math.abs(sx) ** 1.6 * PAD_YAW * dt;
-    out.dPitch = -Math.sign(sy) * Math.abs(sy) ** 1.6 * PAD_PITCH * dt;
-    out.fire = val(7) > 0.3;
-    out.zoom = val(6) > 0.3;
+    out.orbit = rx * 14; // the right stick looks round
   }
   return out;
 }
@@ -250,9 +200,6 @@ export function clampGunToArc(car: Car, s: number) {
   g.pitch = clamp(g.pitch, D.car.turrets[gunKey(s)].pitchMin, D.car.turrets[gunKey(s)].pitchMax);
 }
 
-// Seat switching is disabled in solo-car mode.
-export function switchSeat(_h: Human, _target?: number) {}
-
 export function updateHumanControls(h: LocalHuman, dt: number) {
   const dev = nextDevice(h); // the last device used wins
   if (dev !== h.device) useDevice(h, dev);
@@ -262,40 +209,24 @@ export function updateHumanControls(h: LocalHuman, dt: number) {
     return;
   }
   const car = h.car;
-  if (h.seat === 0) {
-    if (G.state === 'playing')
-      Object.assign(car.ctrl, {
-        throttle: ctl.throttle,
-        steer: ctl.steer,
-        handbrake: ctl.handbrake,
-        boost: ctl.boost,
-      });
-    else Object.assign(car.ctrl, { throttle: 0, steer: ctl.steer, handbrake: true, boost: false });
-    if (ctl.camP) h.camMode = h.camMode === 'chase' ? 'cockpit' : 'chase';
-    h.lookBack = false;
-    const g = gunAt(car, 1),
-      other = gunAt(car, 2);
-    other.firing = false;
-    other.zoom = 0;
-    h.relYawF = 0;
-    h.relYawB = 0;
-    gunAt(car, 1).yaw = wrapPi(car.yaw + TURRETS.hood.center);
-    gunAt(car, 2).yaw = wrapPi(car.yaw + TURRETS.trunk.center);
-    g.pitch += ctl.dPitch * 0.3;
-    clampGunToArc(car, 1);
-    clampGunToArc(car, 2);
-    g.jam = false;
-    g.firing = G.state === 'playing' && ctl.fire;
-  } else {
-    const g = gunAt(car, h.seat);
-    const z = g.zoom > 0.5 ? 0.45 : 1;
-    g.yaw = defaultGunYaw(car, h.seat);
-    g.pitch += ctl.dPitch * z;
-    clampGunToArc(car, h.seat);
-    g.jam = false;
-    g.firing = ctl.fire;
-    g.zoom = damp(g.zoom, ctl.zoom ? 1 : 0, 14, dt);
-  }
+  // a person only ever drives: the hood gun aims and fires by itself (autogun.ts)
+  if (G.state === 'playing')
+    Object.assign(car.ctrl, {
+      throttle: ctl.throttle,
+      steer: ctl.steer,
+      handbrake: ctl.handbrake,
+      boost: ctl.boost,
+    });
+  else Object.assign(car.ctrl, { throttle: 0, steer: ctl.steer, handbrake: true, boost: false });
+  if (ctl.camP) h.camMode = h.camMode === 'chase' ? 'cockpit' : 'chase';
+  h.lookBack = false;
+  const other = gunAt(car, 2);
+  other.firing = false;
+  other.zoom = 0;
+  h.relYawF = 0;
+  h.relYawB = 0;
+  other.yaw = wrapPi(car.yaw + TURRETS.trunk.center);
+  clampGunToArc(car, 2);
 }
 
 export function cycleWatch(h: LocalHuman) {
@@ -320,11 +251,6 @@ export function makeBot(car: Car, seat: number): Occupant {
       retarget: 0,
       stuckT: 0,
       reverseT: 0,
-      burstT: 0,
-      think: 0,
-      wob: new THREE.Vector3(),
-      wobT: 0,
-      aim: new THREE.Vector3(),
     },
   };
 }
@@ -528,84 +454,4 @@ export function botDrive(b: BotState, dt: number) {
     throttle *= 1 - blind * 0.35;
   }
   Object.assign(c, { throttle, steer, handbrake, boost });
-}
-
-function pickGunTarget(car: Car, s: number) {
-  const t = TURRETS[gunKey(s)];
-  let best = null,
-    bestD = 75;
-  for (const c of G.cars) {
-    if (c === car || !c.alive || c.team === car.team) continue;
-    const dx = c.pos.x - car.pos.x,
-      dz = c.pos.z - car.pos.z;
-    const d = Math.hypot(dx, dz);
-    if (d > bestD) continue;
-    if (Math.abs(wrapPi(Math.atan2(dx, dz) - car.yaw - t.center)) > t.arc + 0.1) continue; // out of this turret's reach
-    best = c;
-    bestD = d;
-  }
-  return best;
-}
-
-export function botGun(b: BotState, dt: number) {
-  const car = b.car,
-    s = b.seat,
-    g = gunAt(car, s),
-    S = requireValue(BOT_SKILL[G.cfg.botSkill]);
-  if (!car.alive) {
-    g.firing = false;
-    return;
-  }
-  // bots clear a jam after a few seconds of fiddling
-  if (g.jam) {
-    b.unjamT = (b.unjamT ?? rand(requireValue(D.bots.unjam[0]), requireValue(D.bots.unjam[1]))) - dt;
-    if (b.unjamT <= 0) {
-      g.jam = false;
-      g.overheat = false;
-      g.heat = 0.4;
-      b.unjamT = null;
-    }
-  }
-  b.think -= dt;
-  if (b.think <= 0) {
-    b.think = S.react * rand(0.7, 1.3);
-    b.target = pickGunTarget(car, s);
-  }
-  b.wobT -= dt;
-  if (b.wobT <= 0) {
-    b.wobT = rand(0.3, 0.8);
-    const painted = car.glass[gunKey(s)].cover; // paint on its sight spoils its aim
-    b.wob.set(rand(-1, 1), rand(-0.4, 0.6), rand(-1, 1)).multiplyScalar(S.wobble * (1 + painted * 3));
-  }
-  const muzzle = gunMuzzle(car, s, _muz);
-  let wantYaw = defaultGunYaw(car, s),
-    wantPitch = 0.02,
-    dist = 0;
-  const t = b.target;
-  if (t && t.alive) {
-    dist = muzzle.distanceTo(t.pos);
-    const tt = dist / GUN.speed;
-    b.aim.set(t.pos.x + t.vel.x * tt, t.pos.y + 0.8 + t.vel.y * tt, t.pos.z + t.vel.z * tt).add(b.wob);
-    wantYaw = Math.atan2(b.aim.x - muzzle.x, b.aim.z - muzzle.z);
-    wantPitch = Math.atan2(b.aim.y - muzzle.y, Math.hypot(b.aim.x - muzzle.x, b.aim.z - muzzle.z));
-  }
-  const rate = S.turn * dt;
-  g.yaw = wrapPi(g.yaw + clamp(wrapPi(wantYaw - g.yaw), -rate, rate));
-  g.pitch += clamp(wantPitch - g.pitch, -rate, rate);
-  clampGunToArc(car, s);
-  const err = Math.abs(wrapPi(wantYaw - g.yaw)) + Math.abs(wantPitch - g.pitch);
-  b.burstT -= dt;
-  if (b.burstT < -0.5) b.burstT = S.burst * rand(0.6, 1.4);
-  // better bots ease off before the gun overheats and jams
-  g.firing =
-    !!t &&
-    t.alive &&
-    !g.jam &&
-    G.state === 'playing' &&
-    err < 0.12 &&
-    dist < S.range &&
-    b.burstT > 0 &&
-    g.heat < S.coolAt;
-  aimDir(g.yaw, g.pitch, _dir);
-  g.aimPoint.copy(muzzle).addScaledVector(_dir, Math.max(dist, 20));
 }

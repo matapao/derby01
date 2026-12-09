@@ -1,13 +1,12 @@
 /**
- * derby01's play adapter: an agent takes a seat in a room the way a player on another screen does.
+ * derby01's play adapter: an agent drives a car in a room the way a player on another screen does.
  * It runs on the host in a worker (no DOM, no three.js), reads the host's own messages (hello,
- * setup, round, crew, flow, detail, fx, snap) into a compact view of its seat, and sends the same
- * controls (ctrl, 30 a second) and asks (switch, unjam) a player's screen sends, so the host's game
- * needs no changes and checks the agent exactly as it checks people.
+ * setup, round, crew, flow, detail, fx, snap) into a compact view of its car, and sends the same
+ * controls (ctrl, 30 a second) a player's screen sends, so the host's game needs no changes and
+ * checks the agent exactly as it checks people.
  *
- * Fair play: the turret turns no faster than a gamepad at full stick and its aim wanders like a
- * steady hand's; a jam takes as long to clear as pressing its directions does. Actions hold until
- * replaced or until their for_ms runs out.
+ * Fair play: the agent only drives, as a person does; its hood gun fires by itself on the host
+ * (autogun.ts), as everyone's does. Actions hold until replaced or until their for_ms runs out.
  */
 import type { Connection, Reader } from '/.skalet/net.js';
 import {
@@ -37,7 +36,6 @@ import { colliders, expand, type Obstacle } from '../town/colliders.ts';
 import { fromPlan } from '../town/from-plan.ts';
 import { bearing, insidePoly, rayBox, rayCircle, rayEdge } from '../town/geometry.ts';
 import type { Layout, Piece, Prefab } from '../town/types.ts';
-import assets from '../../assets/assets.json' with { type: 'json' };
 import car from '../../data/car.json' with { type: 'json' };
 import generator from '../../data/generator.json' with { type: 'json' };
 import guns from '../../data/guns.json' with { type: 'json' };
@@ -50,14 +48,7 @@ import town from '../../data/town.json' with { type: 'json' };
 
 const LEADER = 255; // the net module's LEADER: whoever runs the game for the space now
 const SEATS = ['driver', 'hood', 'trunk'] as const;
-type Seat = (typeof SEATS)[number];
 const RUNNING = new Set(['countdown', 'playing', 'over']);
-/** How fast an agent's turret turns: a gamepad at full stick (data/controls.json pad.yaw is 2.8). */
-const AIM_RATE = 3;
-/** How far an agent's aim wanders, in metres: a steady hand, a little better than a hard bot. */
-const AIM_WOBBLE = 1;
-/** Clearing a jam: four directions pressed, as a person does, after a moment to see them. */
-const UNJAM_S = 0.3 + 4 * 0.3;
 const FEELERS: [string, number][] = [
   ['ahead', 0],
   ['aheadRight', 45],
@@ -84,8 +75,6 @@ const MAX_BYTES: Readonly<Record<number, number>> = {
 };
 /** Snapshots stamped further than this from the space's clock are not the host's real ones. */
 const SNAP_SKEW_MS = 5000;
-/** The host takes a seat change at most every 0.4 s: stay clear of it. */
-const SWITCH_GAP_MS = 600;
 
 /** The blocks the adapter reads: the revision's own when the host gives them, else the ones it was built with. */
 export interface Blocks {
@@ -111,18 +100,10 @@ const BUNDLED: Blocks = {
   prefabs: prefabs as unknown as { prefabs: Prefab[] },
 };
 
-const BODY = (assets as { id: string; anchors?: { turrets?: Record<string, { at: number[] }> } }[]).find(
-  (a) => a.id === 'retro-car/body',
-);
-const MOUNT: Record<'hood' | 'trunk', number[]> = {
-  hood: BODY?.anchors?.turrets?.['hood']?.at ?? [0, 0.915, 1.45],
-  trunk: BODY?.anchors?.turrets?.['trunk']?.at ?? [0, 0.84, -1.72],
-};
-
 // ---- what agents read ----
 
 export const about =
-  "derby01, a paintball demolition derby: two to eight cars, one per team, one person driving each. You drive one; other players drive theirs, and the computer drives the cars nobody takes. A round ends when one team is left; points add up over the match. Score by damaging other teams' cars (paintballs, rams, shoving them into walls), wrecking them (+250), shooting their roof radar (+5 a hit, +150 to knock it off), holding slides (burns) and being last (+200). Driver: throttle, steer or toward, handbrake, boost; around gives the free metres in eight directions. Supply drops mend your car as you drive over them (fuel, tyre, bumper, glass); a fire goes out on its own; anything else stays broken until the next round. Metres: x east, z south. Headings are compass degrees; bearings are degrees off your car's nose, + to the right.";
+  "derby01, a paintball demolition derby: two to eight cars, one per team. You drive one; the computer drives cars nobody takes. A round ends when one team is left; points add up. Score by damaging other teams' cars (paintballs, rams, walls), wrecking them (+250), shooting their roof radar (+5 a hit, +150 to knock it off), slides (burns) and being last (+200). You drive: throttle, steer or toward, handbrake, boost; around gives the free metres in eight directions. Your hood gun fires by itself at a car within about 13 degrees of your nose and 45 m, with nothing between: aim by driving at it. Held too long, it overheats and waits to cool. Supply drops mend your car (fuel, tyre, bumper, glass); fires burn out. Metres: x east, z south. Headings are compass degrees; bearings are degrees off your car's nose, + to the right.";
 
 const num = (description: string, minimum: number, maximum: number): object => ({
   type: 'number',
@@ -155,7 +136,6 @@ const target = (who: string): object => ({
       properties: {
         x: num('Metres east.', -400, 400),
         z: num('Metres south.', -400, 400),
-        y: num('Metres up (gunners). Default 0.8.', -5, 40),
       },
     },
   ],
@@ -165,7 +145,7 @@ export const action = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'derby01: what an agent does',
   description:
-    'One action, holding until the next one (or until for_ms). Give only the fields for your seat; an empty action lets go of everything.',
+    'One action, holding until the next one (or until for_ms); an empty action lets go of everything. You only drive: the gun fires by itself.',
   type: 'object',
   additionalProperties: false,
   properties: {
@@ -176,18 +156,7 @@ export const action = {
       'Driver: the handbrake. Yank it at speed to throw the car into a slide (a burn scores while you hold the slide).',
     ),
     boost: bool('Driver: nitro while held (it refills when you let go).'),
-    aim: target(
-      'Gunner: what to aim at. The turret turns there at up to 170 degrees a second, within its arc, and leads a moving car',
-    ),
-    fire: bool(
-      'Gunner: hold the trigger. The gun heats up and overheats after about 2.5 s of fire, and a hot gun can jam.',
-    ),
-    unjam: bool('Gunner: clear a jammed gun (about 1.5 s).'),
-    seat: {
-      enum: [...SEATS],
-      description: 'Move to another seat of your car: one no player holds (the CPU takes yours).',
-    },
-    for_ms: int('Let go of what is held (pedals, steering, trigger) after this many milliseconds.', 0, 10000),
+    for_ms: int('Let go of what is held (pedals, steering) after this many milliseconds.', 0, 10000),
   },
 };
 
@@ -236,7 +205,7 @@ export const observation = {
     round: int('Round number in this match.', 0, 1000000),
     you: {
       type: ['object', 'null'],
-      description: 'Your car (its number), your seat and team, and whether your car is still in.',
+      description: 'Your car (its number), your seat (driver) and team, and whether your car is still in.',
     },
     score: { type: 'object', description: 'Points and rounds won, by team.' },
     cars: { type: 'array', items: carView, description: 'Every car.' },
@@ -252,12 +221,7 @@ export const observation = {
     driver: {
       type: 'object',
       description:
-        'Driver: speed in km/h, nitro, the ground under you, and around: free metres to the nearest wall or post in eight directions (up to 40).',
-    },
-    gun: {
-      type: 'object',
-      description:
-        "Gunner: your gun (compass heading, degrees from the car's nose, its arc, heat, jam), and targets: other teams' cars with distance, bearing from your gun, and whether in its arc.",
+        "Speed in km/h, nitro, the ground under you, around: free metres to the nearest wall or post in eight directions (up to 40), and gun: your hood gun's heat (1 = overheated), whether it is cooling down and whether it fires.",
     },
     town: {
       type: ['object', 'null'],
@@ -271,15 +235,13 @@ export const observation = {
 interface Detail {
   [k: string]: unknown;
 }
-type Target = { car: number } | { x: number; z: number; y?: number };
+type Target = { car: number } | { x: number; z: number };
 interface Act {
   throttle: number;
   steer: number;
   toward: Target | null;
   handbrake: boolean;
   boost: boolean;
-  aim: Target | null;
-  fire: boolean;
 }
 const IDLE: Act = {
   throttle: 0,
@@ -287,11 +249,8 @@ const IDLE: Act = {
   toward: null,
   handbrake: false,
   boost: false,
-  aim: null,
-  fire: false,
 };
 
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 const r2 = (v: number): number => Math.round(v * 100) / 100;
 const deg = (a: number): number => Math.round((a * 180) / Math.PI);
@@ -324,9 +283,6 @@ export class PlaySession {
   private mine: { car: number; seat: number } | null = null;
   private held: Act = { ...IDLE };
   private holdUntil = 0;
-  private gun = { yaw: 0, pitch: 0.02, seat: -1, wob: [0, 0, 0], wobT: 0 };
-  private unjam: { since: number; takes: number } | null = null;
-  private seatWanted: { seat: number; tries: number; at: number } | null = null;
   private roundStart = 0;
   private rev = '';
   private loaded = '';
@@ -334,7 +290,6 @@ export class PlaySession {
   private townData: { layout: Layout; obstacles: Obstacle[] } | null = null;
   private townSent = '';
   private events: Record<string, unknown>[] = [];
-  private last = performance.now();
 
   constructor(net: Connection, data?: Partial<Blocks>) {
     this.net = net;
@@ -450,7 +405,6 @@ export class PlaySession {
         this.snap = null;
         this.state = 'countdown';
         this.roundStart = 0;
-        this.unjam = null;
         this.event({ type: 'round', round: this.roundNo, cars: this.cars.length });
         this.setCrew(o['crew']);
         return;
@@ -495,8 +449,6 @@ export class PlaySession {
     this.mine = found;
     if (found && (!was || was.car !== found.car || was.seat !== found.seat)) {
       this.event({ type: 'seat', car: found.car, seat: SEATS[found.seat] });
-      this.unjam = null;
-      this.gun.seat = -1; // the turret starts where it is
     }
   }
 
@@ -570,18 +522,12 @@ export class PlaySession {
     return { ...c, x: c.x + c.vx * age, z: c.z + c.vz * age, yawNow: c.yaw + c.yawRate * age };
   }
 
-  private targetPoint(
-    t: Target,
-    from: { x: number; z: number },
-    leadSpeed: number,
-  ): [number, number, number] | null {
+  private targetPoint(t: Target): [number, number] | null {
     if ('car' in t) {
       const c = this.carNow(t.car);
-      if (!c) return null;
-      const lead = leadSpeed > 0 ? Math.hypot(c.x - from.x, c.z - from.z) / leadSpeed : 0;
-      return [c.x + c.vx * lead, c.y + 0.8 + c.vy * lead, c.z + c.vz * lead];
+      return c ? [c.x, c.z] : null;
     }
-    return [t.x, t.y ?? 0.8, t.z];
+    return [t.x, t.z];
   }
 
   /** The town this round is played in, built as every screen builds it: data/town.json, or the generator's for the map number and cars. */
@@ -629,9 +575,7 @@ export class PlaySession {
 
   private tick(): void {
     if (this.stopped) return;
-    const now = performance.now(),
-      dt = Math.min(0.1, (now - this.last) / 1000);
-    this.last = now;
+    const now = performance.now();
     if (this.holdUntil && now > this.holdUntil) {
       this.held = {
         ...this.held,
@@ -640,7 +584,6 @@ export class PlaySession {
         toward: null,
         handbrake: false,
         boost: false,
-        fire: false,
       };
       this.holdUntil = 0;
     }
@@ -652,87 +595,16 @@ export class PlaySession {
       c.throttle = this.held.throttle;
       c.steer = this.held.steer;
       if (this.held.toward && me) {
-        const p = this.targetPoint(this.held.toward, me, 0);
+        const p = this.targetPoint(this.held.toward);
         if (p) {
-          const b = bearing(me.x, me.z, me.yawNow, p[0], p[2]);
+          const b = bearing(me.x, me.z, me.yawNow, p[0], p[1]);
           c.steer = clamp(b / 0.5, -1, 1) * (this.held.throttle < 0 ? -1 : 1);
         }
       }
       c.handbrake = this.held.handbrake;
       c.boost = this.held.boost;
-    } else if (mine.seat === 1 || mine.seat === 2) {
-      this.aimGun(mine.seat, me, dt, c);
     }
     this.net.stream(LEADER, MSG.ctrl, writeControls(this.net.begin(), [[0, c]]));
-    if (this.unjam && (now - this.unjam.since) / 1000 >= this.unjam.takes) {
-      this.unjam = null;
-      this.ask({ a: 'unjam' });
-      this.event({ type: 'unjammed' });
-    }
-    if (this.seatWanted && now - this.seatWanted.at > SWITCH_GAP_MS) {
-      if (mine.seat === this.seatWanted.seat || this.seatWanted.tries >= 3) this.seatWanted = null;
-      else {
-        this.seatWanted.tries++;
-        this.seatWanted.at = now;
-        this.ask({ a: 'switch' });
-      }
-    }
-  }
-
-  private aimGun(seat: number, me: (CarSnap & { yawNow: number }) | null, dt: number, c: Controls): void {
-    if (!me) return;
-    const g = this.gun,
-      key = seat === 1 ? 'hood' : 'trunk',
-      T = this.blocks.car.turrets[key],
-      snapGun = me.guns[seat - 1];
-    if (g.seat !== seat) {
-      g.seat = seat;
-      g.yaw = snapGun?.yaw ?? me.yawNow + T.facing;
-      g.pitch = snapGun?.pitch ?? 0.02;
-    }
-    if ((g.wobT -= dt) <= 0) {
-      g.wobT = 0.3 + Math.random() * 0.5;
-      g.wob = [
-        (Math.random() * 2 - 1) * AIM_WOBBLE,
-        (Math.random() - 0.4) * 0.4 * AIM_WOBBLE,
-        (Math.random() * 2 - 1) * AIM_WOBBLE,
-      ];
-    }
-    // the gun pivots above its mount on the hood or the trunk lid
-    const m = MOUNT[key],
-      s = Math.sin(me.yawNow),
-      co = Math.cos(me.yawNow);
-    const px = me.x + m[0]! * co + m[2]! * s,
-      py = me.y + m[1]! + 0.17,
-      pz = me.z - m[0]! * s + m[2]! * co;
-    let aim: [number, number, number] | null = this.held.aim
-      ? this.targetPoint(this.held.aim, { x: px, z: pz }, this.blocks.guns.speed)
-      : null;
-    if (aim) aim = [aim[0] + g.wob[0]!, aim[1] + g.wob[1]!, aim[2] + g.wob[2]!];
-    if (aim) {
-      const want = Math.atan2(aim[0] - px, aim[2] - pz),
-        wantPitch = Math.atan2(aim[1] - py, Math.hypot(aim[0] - px, aim[2] - pz));
-      const step = AIM_RATE * dt;
-      g.yaw = wrap(g.yaw + clamp(wrap(want - g.yaw), -step, step));
-      g.pitch += clamp(wantPitch - g.pitch, -step, step);
-    }
-    // within the turret's arc and tilt, as the host clamps it
-    const rel = clamp(wrap(g.yaw - me.yawNow - T.facing), -T.arc, T.arc);
-    g.yaw = wrap(me.yawNow + T.facing + rel);
-    g.pitch = clamp(g.pitch, T.pitchMin, T.pitchMax);
-    const cp = Math.cos(g.pitch),
-      dx = Math.sin(g.yaw) * cp,
-      dy = Math.sin(g.pitch),
-      dz = Math.cos(g.yaw) * cp;
-    const point = aim ?? [px + dx * 30, py + dy * 30, pz + dz * 30];
-    Object.assign(c, {
-      aimYaw: g.yaw,
-      aimPitch: g.pitch,
-      aimX: point[0],
-      aimY: point[1],
-      aimZ: point[2],
-      fire: this.held.fire && !this.unjam,
-    });
   }
 
   // ---- what the agent does ----
@@ -761,11 +633,7 @@ export class PlaySession {
       if (typeof o['car'] === 'number')
         return Number.isInteger(o['car']) && o['car'] >= 0 && o['car'] < 8 ? { car: o['car'] } : 'bad';
       if (typeof o['x'] === 'number' && typeof o['z'] === 'number')
-        return {
-          x: clamp(o['x'], -400, 400),
-          z: clamp(o['z'], -400, 400),
-          ...(typeof o['y'] === 'number' ? { y: clamp(o['y'], -5, 40) } : {}),
-        };
+        return { x: clamp(o['x'], -400, 400), z: clamp(o['z'], -400, 400) };
       return 'bad';
     };
     const throttle = n('throttle', -1, 1),
@@ -773,34 +641,12 @@ export class PlaySession {
       forMs = n('for_ms', 0, 10000);
     if (Number.isNaN(throttle) || Number.isNaN(steer) || Number.isNaN(forMs))
       return { ok: false, error: 'throttle, steer and for_ms are numbers' };
-    const toward = target('toward'),
-      aim = target('aim');
-    if (toward === 'bad' || aim === 'bad')
-      return { ok: false, error: 'a target is {"car": n} or {"x": …, "z": …}' };
-    // well formed: now, does it fit the seat?
-    const seat = this.mine ? SEATS[this.mine.seat] : null;
-    const forSeat: Record<string, Seat> = {
-      throttle: 'driver',
-      steer: 'driver',
-      toward: 'driver',
-      handbrake: 'driver',
-      boost: 'driver',
-      aim: 'hood',
-      fire: 'hood',
-      unjam: 'hood',
-    };
-    for (const k of Object.keys(a)) {
-      const s = forSeat[k];
-      if (!s) continue;
-      const fits = s === 'hood' ? seat === 'hood' || seat === 'trunk' : seat === s;
-      if (!fits)
-        return {
-          ok: false,
-          error: seat
-            ? `you are the ${seat === 'hood' || seat === 'trunk' ? seat + ' gunner' : seat}: ${k} is for the ${s === 'hood' ? 'gunners' : s}`
-            : `you have no seat yet: ${k} can wait`,
-        };
-    }
+    const toward = target('toward');
+    if (toward === 'bad') return { ok: false, error: 'a target is {"car": n} or {"x": …, "z": …}' };
+    // well formed: now, is there a car to drive?
+    const driving = Object.keys(a).find((k) => k !== 'for_ms');
+    if (driving && this.mine?.seat !== 0)
+      return { ok: false, error: `you have no car to drive yet: ${driving} can wait` };
     // an action replaces what was held; fields not given let go
     this.held = {
       throttle: throttle ?? 0,
@@ -808,28 +654,8 @@ export class PlaySession {
       toward: toward ?? null,
       handbrake: b('handbrake') ?? false,
       boost: b('boost') ?? false,
-      aim: aim === undefined ? this.held.aim : aim,
-      fire: b('fire') ?? false,
     };
     this.holdUntil = forMs !== undefined ? performance.now() + forMs : 0;
-    if (a['unjam'] === true && !this.unjam) {
-      const jammed = this.mine && this.carNow(this.mine.car)?.guns[this.mine.seat - 1]?.jam;
-      if (!jammed) return { ok: false, error: 'your gun is not jammed' };
-      this.unjam = { since: performance.now(), takes: UNJAM_S };
-    }
-    if (a['seat'] !== undefined) {
-      const s = SEATS.indexOf(a['seat'] as Seat);
-      if (s < 0) return { ok: false, error: 'seat is driver, hood or trunk' };
-      if (!this.mine) return { ok: false, error: 'you have no seat yet' };
-      const row = this.crew[this.mine.car] ?? [];
-      const held = row[s];
-      if (s !== this.mine.seat && typeof held === 'object')
-        return { ok: false, error: `a player sits in the ${SEATS[s]}'s seat` };
-      if (s !== this.mine.seat) {
-        this.seatWanted = { seat: s, tries: 1, at: performance.now() };
-        this.ask({ a: 'switch' });
-      }
-    }
     return { ok: true };
   }
 
@@ -924,7 +750,6 @@ export class PlaySession {
     if (mine && me) {
       view['car'] = this.systems(mine.car);
       if (mine.seat === 0) view['driver'] = this.driverView(me);
-      else view['gun'] = this.gunView(mine.seat, me);
     }
     const t = this.townNow();
     if (t && this.townSent !== this.townKey) {
@@ -977,6 +802,9 @@ export class PlaySession {
       boosting: me.boosting,
       handbrake: me.handbrake,
       burn: me.burnOn ? r1(me.burnT) : 0,
+      gun: me.guns[0]
+        ? { heat: r2(me.guns[0].heat), overheated: me.guns[0].overheat, firing: me.guns[0].firing }
+        : null,
     };
     if (!t) {
       out['around'] = null;
@@ -1007,39 +835,6 @@ export class PlaySession {
     }
     out['around'] = around;
     return out;
-  }
-
-  private gunView(seat: number, me: CarSnap & { yawNow: number }): Record<string, unknown> {
-    const key = seat === 1 ? 'hood' : 'trunk',
-      T = this.blocks.car.turrets[key],
-      g = me.guns[seat - 1]!;
-    const yaw = this.gun.seat === seat ? this.gun.yaw : g.yaw;
-    const targets = this.cars.flatMap((cfg, i) => {
-      const c = this.carNow(i);
-      if (!c || !c.alive || i === this.mine?.car || cfg.team === this.cars[this.mine!.car]?.team) return [];
-      const rel = wrap(Math.atan2(c.x - me.x, c.z - me.z) - me.yawNow - T.facing);
-      return [
-        {
-          car: i,
-          dist: r1(Math.hypot(c.x - me.x, c.z - me.z)),
-          bearing: deg(bearing(me.x, me.z, yaw, c.x, c.z)),
-          inArc: Math.abs(rel) <= T.arc,
-        },
-      ];
-    });
-    return {
-      heading: compass(yaw),
-      fromNose: deg(-wrap(yaw - me.yawNow)),
-      arc: deg(T.arc),
-      facing: deg(-T.facing),
-      heat: r2(g.heat),
-      overheated: g.overheat,
-      jam: g.jam,
-      clearing: this.unjam
-        ? r2(Math.min(1, (performance.now() - this.unjam.since) / 1000 / this.unjam.takes))
-        : null,
-      targets: targets.sort((a, b) => a.dist - b.dist),
-    };
   }
 
   private townView(t: Layout): Record<string, unknown> {

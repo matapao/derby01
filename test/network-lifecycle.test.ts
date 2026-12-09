@@ -115,13 +115,11 @@ test('player commands carry the index of the player on this screen', () => {
   const sent: IndexedRequest[] = [],
     commands = createPlayerCommands((request) => sent.push(request));
   const player = { localIndex: 2 };
-  commands.ask(player, { a: 'switch', to: 1 });
-  commands.ask(player, { a: 'unjam' });
-  commands.ask({}, { a: 'switch', to: 2 });
+  commands.ask(player, { a: 'sync' });
+  commands.ask({}, { a: 'sync' });
   assert.deepEqual(sent, [
-    { i: 2, a: 'switch', to: 1 },
-    { i: 2, a: 'unjam' },
-    { i: 0, a: 'switch', to: 2 },
+    { i: 2, a: 'sync' },
+    { i: 0, a: 'sync' },
   ]);
 });
 test('composition bindings fail before boot and cannot be silently replaced', () => {

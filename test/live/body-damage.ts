@@ -157,9 +157,6 @@ try {
     await wait(page, "derby.G.state === 'playing' && derby.G.humans.length > 0 && derby.G.cars.length > 0");
   await freeze(A);
   const car = await A.evaluate<number>('derby.G.humans[0].car.idx');
-  const seat = await A.evaluate<number>('derby.G.humans[0].seat');
-  await press(A, 'KeyC', 'c', 67, `derby.G.humans[0].seat !== ${seat}`);
-  await freeze(A);
   await press(A, 'Escape', 'Escape', 27, 'derby.G.menuOpen');
   await A.click('#resumeBtn');
   await wait(A, '!derby.G.menuOpen');
@@ -253,7 +250,7 @@ try {
   await wait(A, `derby.G.time >= ${damageTime + 2}`);
   await picture(A, car, join(OUTPUT, 'derby-body-damage-after.png'));
   console.log(
-    'PASS: setup, seat, pause/resume, Older laptop budget, six loose panels, host/replica hinge motion, later detachment, anchored turret and wheel detail',
+    'PASS: setup, pause/resume, Older laptop budget, six loose panels, host/replica hinge motion, later detachment, anchored turret and wheel detail',
   );
   await A.flushConsole();
   assert.deepEqual(

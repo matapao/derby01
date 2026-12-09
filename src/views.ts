@@ -28,7 +28,7 @@ import { SFX } from './audio.ts';
 import { drawPaintOverlay } from './paint.ts';
 import { drawRadarScreen } from './radar.ts';
 import { POINTS, burnPoints } from './score.ts';
-import { _dir, raycast } from './combat.ts';
+import { _dir } from './combat.ts';
 import { aimDir, rayBox } from './gameplay/geometry.ts';
 import { carAlerts } from './systems.ts';
 import { syncTouch } from './touch.ts';
@@ -180,41 +180,21 @@ export function updateCamera(h: LocalHuman, dt: number) {
   cam.updateProjectionMatrix();
 }
 
-// Every frame: where is each human gunner's crosshair pointing?
-export function updateAimPoints() {
-  for (const h of G.humans) {
-    if (h.dead || !h.car.alive || (h.seat !== 0 && !isGunSeat(h.seat))) continue;
-    const gunSeat = h.seat === 0 ? 1 : h.seat;
-    const g = gunAt(h.car, gunSeat);
-    h.cam.getWorldDirection(_v1);
-    const o = h.cam.position;
-    const hit = raycast(o, _v1, 220, h.car);
-    g.aimPoint.copy(o).addScaledVector(_v1, hit ? hit.t : 220);
-  }
-}
-
 // =====================================================================
 //  HUD (DOM overlay per viewport)
 // =====================================================================
+// (the hood gun fires by itself: there is nothing to aim or fire)
 const HINTS = {
-  kbm: ['W A S D drive · Mouse aim · Click fire · Space handbrake · Shift nitro', 'Mouse aim · Click fire'],
-  wasd: ['W A S D drive · Space handbrake · Shift nitro · V camera', 'W A S D aim · Space fire'],
-  arrows: ['Arrows drive · Enter handbrake · R-Shift nitro · , camera', 'Arrows aim · Enter fire'],
-  mouse: ['Move mouse to steer · Left fire', 'Aim · Left fire'],
-  pad: [
-    'L-stick steer · RT gas & fire · LT brake · R-stick aim · A handbrake · X nitro',
-    'R-stick aim · RT fire · LT zoom',
-  ],
-  touch: [
-    'Left thumb steers · right thumb: GAS, BRAKE, NITRO',
-    'Drag to aim · hold FIRE, and slide it to aim too',
-  ],
+  kbm: 'W A S D drive · Space handbrake · Shift nitro · V camera · Mouse looks round',
+  wasd: 'W A S D drive · Space handbrake · Shift nitro · V camera',
+  arrows: 'Arrows drive · Enter handbrake · R-Shift nitro · , camera',
+  mouse: 'Move mouse to steer · Left gas · Right brake',
+  pad: 'L-stick steer · RT gas · LT brake · A handbrake · X nitro · B camera',
+  touch: 'Left thumb steers · right thumb: GAS, BRAKE, NITRO',
 };
 function hintFor(h: LocalHuman) {
   const device = h.device.startsWith('pad') ? 'pad' : h.device;
-  const set = HINTS[Object.hasOwn(HINTS, device) ? (device as keyof typeof HINTS) : 'kbm'];
-  if (h.seat === 0) return requireValue(set[0]);
-  return requireValue(set[1]);
+  return HINTS[Object.hasOwn(HINTS, device) ? (device as keyof typeof HINTS) : 'kbm'];
 }
 
 export function buildHud() {
@@ -227,7 +207,7 @@ export function buildHud() {
       <canvas class="vp-paint"></canvas>
       <div class="vp-tag"><span class="pn"></span><span class="role"></span></div>
       <div class="cross"></div><div class="hitmark"></div><div class="dmgflash"></div>
-      <div class="vp-msg"></div><div class="lockhint hidden">Click to aim with the mouse</div>
+      <div class="vp-msg"></div><div class="lockhint hidden">Click to use the mouse</div>
       <div class="vp-burn"></div><div class="vp-pts"></div>
       <div class="camfeed"><i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br br2"></i><span class="camtag"></span><span class="camdata"></span></div>
       <div class="vp-status"></div>
@@ -338,12 +318,14 @@ export function updateHud(dt: number) {
           ? 'HOT!'
           : `${Math.round(Math.hypot(car.vel.x, car.vel.z) * 3.6)}`;
       small = g?.jam
-        ? 'CLEAR IT!'
-        : car.boosting
-          ? 'NITRO!'
-          : car.mods.power <= 0
-            ? 'NO POWER'
-            : 'KM/H · FRONT GUN';
+        ? 'GUN JAMMED'
+        : g?.overheat
+          ? 'GUN COOLING'
+          : car.boosting
+            ? 'NITRO!'
+            : car.mods.power <= 0
+              ? 'NO POWER'
+              : 'KM/H · FRONT GUN';
       meter = car.boostFuel;
     } else if (g) {
       big = g.jam ? 'JAMMED' : g.overheat ? 'HOT!' : h.seat === 1 ? 'HOOD GUN' : 'TRUNK GUN';

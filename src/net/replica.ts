@@ -5,7 +5,7 @@ import { gunAt } from '../gameplay/guns.ts';
 import { localDevice } from '../local-device.ts';
 import { participantState, resetSeatState } from '../gameplay/participants.ts';
 import type * as ZN from '/.skalet/net.js';
-import { GUN_SEATS, MAX_HP, TEAMS, TURRETS, clamp, damp, setPaintDamage, wrapPi } from '../core.ts';
+import { GUN_SEATS, MAX_HP, TEAMS, setPaintDamage } from '../core.ts';
 import { createCar, refreshOccupantVisuals, syncCarVisual, updatePlayerTag } from '../car.ts';
 import { G } from '../state.ts';
 import { resetBreakables, setDown, updateBreakables } from '../breakables.ts';
@@ -15,19 +15,11 @@ import { drawBalls, updatePaint } from '../paint.ts';
 import { updateRadar } from '../radar.ts';
 import { updateDrops } from '../drops.ts';
 import { updateBullets } from '../combat.ts';
-import { clampGunToArc, defaultGunYaw, readControls } from '../control.ts';
+import { defaultGunYaw, readControls } from '../control.ts';
 import { Input } from '../gameplay/input.ts';
 import { placeDrop } from '../drops.ts';
 import {} from '../drop-data.ts';
-import {
-  buildHud,
-  render,
-  setCenter,
-  updateAimPoints,
-  updateCamera,
-  updateHud,
-  updateScores,
-} from '../views.ts';
+import { buildHud, render, setCenter, updateCamera, updateHud, updateScores } from '../views.ts';
 import { lifecycle } from '../lifecycle.ts';
 import { applyDetail } from './detail.ts';
 import { replayEffects } from './effects.ts';
@@ -467,8 +459,7 @@ function applySnapshots(): void {
         ga = ca.guns[seat - 1]!,
         gb = cb.guns[seat - 1]!;
       const mine = G.humans.some(
-        (h: Human) =>
-          h.car === car && ((h.seat === seat && h.aim) || (h.seat === 0 && (h.lookBack ? 2 : 1) === seat)),
+        (h: Human) => h.car === car && h.seat === seat && h.aim, // (a driver's gun is the host's: it aims itself)
       );
       if (!mine) {
         g.yaw = lerpA(ga.yaw, gb.yaw, t);
@@ -494,7 +485,6 @@ function playerControls(h: Human, dt: number): Controls {
   if (h.dead || !h.car || !h.car.alive) {
     return NO_CONTROLS;
   }
-  const car = h.car;
   const frame: Controls = {
     ...NO_CONTROLS,
     throttle: ctl.throttle,
@@ -502,51 +492,11 @@ function playerControls(h: Human, dt: number): Controls {
     handbrake: ctl.handbrake,
     boost: ctl.boost,
   };
-  if (h.seat === 0) {
-    if (ctl.camP) h.camMode = h.camMode === 'chase' ? 'cockpit' : 'chase';
-    const lookBack = !h.device.startsWith('pad') && ctl.zoom;
-    h.lookBack = lookBack;
-    const gunSeat = lookBack ? 2 : 1;
-    const g = gunAt(car, gunSeat);
-    h.relYawF = 0;
-    h.relYawB = 0;
-    gunAt(car, 1).yaw = wrapPi(car.yaw + TURRETS.hood.center);
-    gunAt(car, 2).yaw = wrapPi(car.yaw + TURRETS.trunk.center);
-    g.pitch += ctl.dPitch * 0.3;
-    clampGunToArc(car, 1);
-    clampGunToArc(car, 2);
-    g.jam = false;
-    Object.assign(frame, {
-      fire: ctl.fire,
-      zoom: lookBack,
-      aimYaw: g.yaw,
-      aimPitch: g.pitch,
-      aimX: g.aimPoint.x,
-      aimY: g.aimPoint.y,
-      aimZ: g.aimPoint.z,
-    });
-  } else {
-    // the turret moves on this screen at once; the host takes where it points
-    const g = gunAt(car, h.seat);
-    h.aim ??= { yaw: g.yaw, pitch: g.pitch };
-    const zf = g.zoom > 0.5 ? 0.45 : 1;
-    g.yaw = h.aim.yaw + ctl.dYaw * zf;
-    g.pitch = h.aim.pitch + ctl.dPitch * zf;
-    clampGunToArc(car, h.seat);
-    h.aim.yaw = g.yaw;
-    h.aim.pitch = g.pitch;
-    g.zoom = clamp(damp(g.zoom, ctl.zoom ? 1 : 0, 14, dt), 0, 1);
-    g.jam = false;
-    Object.assign(frame, {
-      fire: ctl.fire,
-      zoom: ctl.zoom,
-      aimYaw: g.yaw,
-      aimPitch: g.pitch,
-      aimX: g.aimPoint.x,
-      aimY: g.aimPoint.y,
-      aimZ: g.aimPoint.z,
-    });
-  }
+  // a player only drives: the hood gun aims and fires by itself on the host (autogun.ts)
+  if (ctl.camP) h.camMode = h.camMode === 'chase' ? 'cockpit' : 'chase';
+  h.lookBack = false;
+  h.relYawF = 0;
+  h.relYawB = 0;
   return frame;
 }
 
@@ -614,7 +564,6 @@ export function replicaTick(dt: number, draw: boolean): void {
   if (!draw) return;
   for (const car of G.cars) syncCarVisual(car, dt);
   for (const h of G.humans) updateCamera(h, dt);
-  updateAimPoints();
   drawBalls();
   render(dt);
   updateHud(dt);

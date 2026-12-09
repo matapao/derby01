@@ -209,15 +209,17 @@ export function updateGun(car: Car, s: number, dt: number) {
   const g = gunAt(car, s);
   g.cd = Math.max(g.cd - dt, -0.02);
   g.recoil = Math.max(0, g.recoil - dt * 9);
-  // the barrel only really cools when you let go of the trigger
+  // the barrel only really cools while the gun isn't firing
   g.heat = Math.max(0, g.heat - GUN.cool * (g.firing && !g.overheat && !g.jam ? GUN.coolFiring : 1) * dt);
   if (g.overheat && g.heat < GUN.recover) g.overheat = false;
   const muzzle = gunMuzzle(car, s, _muz);
   g.jam = false;
   g.loft = damp(g.loft || 0, loftAngle(muzzle, g.aimPoint), 12, dt);
-  if (!g.firing || !car.alive || !car.occ[s] || G.state !== 'playing' || g.cd > 0 || g.overheat) return;
+  // the hood gun is the driver's: it fires by itself (autogun.ts), and its balls are theirs
+  const by = s === 1 ? 0 : s;
+  if (!g.firing || !car.alive || !car.occ[by] || G.state !== 'playing' || g.cd > 0 || g.overheat) return;
   g.cd += 1 / GUN.rate;
-  // straight at whatever is under the crosshair, then lofted so the arc comes down on it
+  // straight at the aim point, then lofted so the arc comes down on it
   const dir = _v3.copy(g.aimPoint).sub(muzzle);
   if (dir.lengthSq() < 4 || dir.dot(aimDir(g.yaw, g.pitch, _dir)) < 0) dir.copy(_dir);
   dir.normalize();
@@ -230,8 +232,8 @@ export function updateGun(car: Car, s: number, dt: number) {
   dir.y += rand(-spread, spread) * 0.7;
   dir.z += rand(-spread, spread);
   dir.normalize();
-  const ball = spawnBall(car, muzzle, dir, car.occ[s]);
-  recordCompetitionShot(car, s, ball);
+  const ball = spawnBall(car, muzzle, dir, car.occ[by] ?? null);
+  recordCompetitionShot(car, by, ball);
   g.heat += GUN.heat;
   if (g.heat >= 1) {
     g.heat = 1;

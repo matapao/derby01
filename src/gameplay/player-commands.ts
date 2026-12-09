@@ -1,7 +1,7 @@
 export interface AskingPlayer {
   localIndex?: number;
 }
-export type PlayerRequest = { a: 'switch'; to?: 1 | 2 } | { a: 'unjam' | 'sync' };
+export type PlayerRequest = { a: 'sync' };
 export type IndexedRequest = PlayerRequest & { i: number };
 
 /** A player's asks to the host, by their index on this screen. */

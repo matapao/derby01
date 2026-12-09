@@ -19,12 +19,6 @@ export interface ControlFrame {
   handbrake: boolean;
   boost: boolean;
   orbit: number;
-  dYaw: number;
-  dPitch: number;
-  fire: boolean;
-  zoom: boolean;
-  switchP: boolean;
-  seatTo?: 1 | 2 | null;
   camP: boolean;
 }
 /** Per-player fields the device adapter may read or update; independent of cameras and HUDs. */

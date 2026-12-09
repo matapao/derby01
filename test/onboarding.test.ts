@@ -23,7 +23,7 @@ function preferences() {
   };
 }
 
-test('two pages explain driving and the hood gun, with control alternatives and team scoring', () => {
+test('two pages explain driving and the hood gun that fires by itself, with team scoring', () => {
   const roles = onboardingRoles({ damage: 2, wreck: 700, radarHit: 9, radar: 300, win: 400 });
   assert.deepEqual(
     roles.map((role) => role.id),
@@ -31,7 +31,7 @@ test('two pages explain driving and the hood gun, with control alternatives and 
   );
   for (const role of roles) {
     assert.equal(role.responsibilities.length, 2);
-    assert.equal(role.controls.length, 4);
+    assert.equal(role.controls.length, role.id === 'drive' ? 4 : 0, 'nothing to press for the gun');
     const words = [
       role.subtitle,
       ...role.responsibilities,
@@ -41,11 +41,13 @@ test('two pages explain driving and the hood gun, with control alternatives and 
       .join(' ')
       .split(/\s+/);
     assert.ok(words.length <= 155, `${role.id} should remain a quick overview`);
-    assert.ok(role.controls.some((control) => /Gamepad/.test(control.device)));
-    assert.ok(role.controls.some((control) => /Touch/.test(control.device)));
+    if (role.id === 'drive') {
+      assert.ok(role.controls.some((control) => /Gamepad/.test(control.device)));
+      assert.ok(role.controls.some((control) => /Touch/.test(control.device)));
+    }
     assert.doesNotMatch(
       words.join(' '),
-      /gunner|mechanic|seat/i,
+      /gunner|mechanic|seat|\bfires? (button|with)|click fires|tilt/i,
       'one person per car: no other seats to explain',
     );
   }
@@ -53,7 +55,7 @@ test('two pages explain driving and the hood gun, with control alternatives and 
   assert.match(roles[0]?.points ?? '', /400/);
   assert.match(roles[1]?.points ?? '', /300/);
   assert.match(roles[1]?.points ?? '', /9/);
-  assert.match(roles[1]?.subtitle ?? '', /points where the car points/);
+  assert.match(roles[1]?.subtitle ?? '', /fires by itself when a car is in front/);
 });
 
 test('walking forward and backward does not mark the tutorial seen; Finish only works on the last page', () => {

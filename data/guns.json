@@ -14,5 +14,6 @@
   "jamOnOverheat": 0,
   "jamWhenHot": 0,
   "zoomSpread": 0.5,
-  "radar": { "hit": 3.5, "splash": 1.5, "splashRadius": 0.6 }
+  "radar": { "hit": 3.5, "splash": 1.5, "splashRadius": 0.6 },
+  "auto": { "cone": 0.22, "range": 45, "assist": 0.7, "hold": 0.35 }
 }
