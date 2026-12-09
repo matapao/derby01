@@ -33,6 +33,42 @@ export function nameOf(p: number, i: number): { name: string; tag: string } {
   return { name: playerName(seat, k), tag: playerTag(seat, k) };
 }
 
+/** Zirbel's controls in the game's frame (zirbel.controls): its places, and word of when they change. */
+interface ZirbelPlaces {
+  places?: unknown;
+  on?: (event: 'places', listener: () => void) => unknown;
+}
+const zirbelControls = (): ZirbelPlaces | undefined =>
+  (globalThis as { zirbel?: { controls?: ZirbelPlaces } }).zirbel?.controls;
+
+/**
+ * What Zirbel calls this screen's place i: one numbering across the screens of a room, so Screen 2 split in two
+ * plays P2 and P3. '' where Zirbel names none (a screen played by its keyboard, or outside Zirbel).
+ */
+export function placeName(i: number): string {
+  const places = zirbelControls()?.places;
+  if (!Array.isArray(places)) return '';
+  for (const p of places as unknown[]) {
+    if (!p || typeof p !== 'object') continue;
+    const { place, name } = p as { place?: unknown; name?: unknown };
+    // only ever a count, P1 to P8: nothing else of a player's reaches the game
+    if (place === i && typeof name === 'string' && /^P[1-8]$/.test(name)) return name;
+  }
+  return '';
+}
+
+/** This screen's player i: by its place in the room where Zirbel names it, else as nameOf calls it. */
+export function localNameOf(i: number): { name: string; tag: string } {
+  const place = placeName(i);
+  return place ? { name: place, tag: place } : nameOf(mySeat(), i);
+}
+
+/** Calls back when Zirbel's places change (a phone or a gamepad takes or leaves one); nothing outside Zirbel. */
+export function onPlaces(listener: () => void): void {
+  const controls = zirbelControls();
+  if (typeof controls?.on === 'function') controls.on('places', listener);
+}
+
 export function setSession(value: Session | null): void {
   session = value;
 }

@@ -44,4 +44,4 @@ Code bundled in `main.js`: three.js, MIT (`assets/three-LICENSE.txt`); fflate in
 requests nothing from other sites.
 
 Derby tracks nothing: no metrics, no high scores, nothing about rounds, scores, players or devices kept or sent.
-Players are counted, P1, P2…, never named.
+Players are counted, P1, P2…, never named; on Zirbel a screen's players are called by their places in the room.

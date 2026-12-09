@@ -112,7 +112,7 @@ import { withSeed } from './net/seeded.ts';
 import { currentRole, isNetHost, isReplica } from './net/role.ts';
 import { peerOfSlot } from './net/protocol.ts';
 import { startNet } from './net/session.ts';
-import { getSession, mySeat, nameOf, peerSeats, seatName } from './net/context.ts';
+import { getSession, localNameOf, mySeat, nameOf, onPlaces, peerSeats, seatName } from './net/context.ts';
 import { D, dataRevision } from './data.ts';
 import {
   driveRemote,
@@ -218,7 +218,7 @@ function seatedName(slot: string): string {
   const here = [
     ...new Set(setup.cars.flatMap((c) => c.seats).filter((s) => isHumanSlot(s) && !peerOfSlot(s))),
   ];
-  return nameOf(mySeat(), Math.max(0, here.indexOf(slot))).name;
+  return localNameOf(Math.max(0, here.indexOf(slot))).name;
 }
 // in a fixed order, so the cards stay put when someone changes car: this screen's (by device), then those online
 function players(): string[] {
@@ -574,9 +574,20 @@ export function makeRemote(peer: number, car: Car, seat: number): RemoteHuman {
   };
 }
 
-// Online a player is known by their screen's seat in the space (P3, P3b…); offline as P1, P2… in the order they sit
+// This screen's players by their place in Zirbel's room (P2 and P3 on Screen 2); without one, online by their
+// screen's seat in the space (P3, P3b…), offline as P1, P2… in the order they sit
 function nameLocalPlayers() {
-  G.humans.forEach((h, i) => Object.assign(h, nameOf(mySeat(), i)));
+  G.humans.forEach((h, i) => Object.assign(h, localNameOf(h.localIndex ?? i)));
+}
+// a place that changes mid-round renames its player on this screen: the HUD and the tag over the car
+function renameLocalPlayers() {
+  if (!G.humans.length) return;
+  nameLocalPlayers();
+  for (const h of G.humans) {
+    const pn = h.hud?.el.querySelector('.pn');
+    if (pn) pn.textContent = h.name;
+  }
+  for (const car of G.cars) updatePlayerTag(car);
 }
 
 // keepScore: a new host carries on the match it took over. from: the setup to play (the saved one, unless ?autostart)
@@ -992,6 +1003,7 @@ export async function boot(): Promise<void> {
   if (q.has('debug')) exposeForTinkering(); // ?debug: window.derby, for the console and the tests
   window.derbyProbe = probe;
   bindMenu();
+  onPlaces(renameLocalPlayers);
   await startNet(); // in a host's space: online, as the room's host or as one of the other screens
   $('#loading').classList.add('hidden');
   if (isReplica()) {

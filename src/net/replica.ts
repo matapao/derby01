@@ -50,7 +50,7 @@ import {
   type Controls,
   type Snapshot,
 } from './snapshot.ts';
-import { getSession, mySeat, nameOf } from './context.ts';
+import { getSession, localNameOf, mySeat, nameOf } from './context.ts';
 import { nextDevice, useDevice } from '../touch.ts';
 import { D, useLoaded, useRevision } from '../data.ts';
 import type { LocalHuman as Human } from '../human-types.ts';
@@ -376,7 +376,7 @@ function applyCrew(raw: unknown): void {
         G.humans.push(h);
         rebuilt = true;
       }
-      Object.assign(h, nameOf(me, t.i));
+      Object.assign(h, localNameOf(t.i));
       if (h.car !== car || h.seat !== si) {
         resetSeatState(h, car, si);
       }
