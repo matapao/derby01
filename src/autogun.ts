@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Car } from './car-types.ts';
 import { TURRETS, clamp, damp, wrapPi } from './core.ts';
 import { D } from './data.ts';
-import { gunAt, pickAutoTarget } from './gameplay/guns.ts';
+import { pickAutoTarget } from './gameplay/guns.ts';
 import { aimDir } from './gameplay/geometry.ts';
 import { G } from './state.ts';
 import { segmentClear } from './world.ts';
@@ -39,7 +39,7 @@ export function autoTarget(car: Car): Car | null {
 
 /** Every frame, for every car with a driver: point the hood gun and fire it, or not. The host's game only. */
 export function updateAutoGun(car: Car, dt: number): void {
-  const g = gunAt(car, 1),
+  const g = car.gun,
     A = D.guns.auto;
   const lock = locks.get(car) ?? { target: null, lost: Infinity };
   locks.set(car, lock);
@@ -56,7 +56,7 @@ export function updateAutoGun(car: Car, dt: number): void {
   // fire holds a moment after the car leaves the cone (or goes behind something), so a weave doesn't stop it at once
   const target = seen ?? (lock.target?.alive && lock.lost < A.hold ? lock.target : null);
   if (!target) lock.target = null;
-  gunMuzzle(car, 1, _muzzle);
+  gunMuzzle(car, _muzzle);
   const center = TURRETS.hood.center;
   let wantRel = 0,
     wantPitch = 0.02,
@@ -75,7 +75,7 @@ export function updateAutoGun(car: Car, dt: number): void {
   const rel = wrapPi(g.yaw - car.yaw - center);
   g.yaw = wrapPi(car.yaw + center + damp(rel, clamp(wantRel, -TURRETS.hood.arc, TURRETS.hood.arc), LEAN, dt));
   g.pitch = damp(g.pitch, wantPitch, LEAN, dt);
-  clampGunToArc(car, 1);
+  clampGunToArc(car);
   // the balls go where the turret points, lofted to come down at the target's distance
   aimDir(g.yaw, g.pitch, _dir);
   g.aimPoint.copy(_muzzle).addScaledVector(_dir, Math.max(dist, 8));

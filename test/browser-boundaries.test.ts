@@ -7,9 +7,7 @@ import { canvasContext, dataValue, setHtml } from '../src/browser-dom.ts';
 import { requireFields, requireValue } from '../src/required-fields.ts';
 import { deviceInfo } from '../src/gameplay/devices.ts';
 import { isDropKind } from '../src/gameplay/supplies.ts';
-import { gunAt, gunKey, isGunSeat } from '../src/gameplay/guns.ts';
 import { createChaseState, advanceChaseOrbit } from '../src/gameplay/camera-state.ts';
-import type { VehicleState, GunState } from '../src/gameplay/model.ts';
 import type { Car } from '../src/car-types.ts';
 import { withSeed } from '../src/net/seeded.ts';
 import { createAudioSample } from '../src/audio-sample.ts';
@@ -161,31 +159,6 @@ test('a spectator chase camera starts finite and stays finite while orbiting', (
   state.orbit = 0;
   for (let frame = 0; frame < 600; frame++) advanceChaseOrbit(state, 0.7, 1 / 60);
   assert.ok(Math.abs(state.orbitYaw) < 0.001, 'letting go returns the camera behind the car');
-});
-
-test('only gun seats can access gun state or mount keys', () => {
-  const makeGun = (): GunState => ({
-    yaw: 0,
-    pitch: 0,
-    cd: 0,
-    heat: 0,
-    overheat: false,
-    jam: false,
-    recoil: 0,
-    firing: false,
-    zoom: 0,
-    aimPoint: new Vector3(),
-  });
-  const car: Pick<VehicleState, 'gun'> = { gun: [null, makeGun(), makeGun(), null] };
-  assert.equal(gunAt(car, 1), car.gun[1]);
-  assert.equal(gunAt(car, 2), car.gun[2]);
-  assert.equal(gunKey(1), 'hood');
-  assert.equal(gunKey(2), 'trunk');
-  for (const seat of [0, 3, -1, 4, 1.5, NaN]) {
-    assert.equal(isGunSeat(seat), false);
-    assert.throws(() => gunAt(car, seat), /has no gun/);
-    assert.throws(() => gunKey(seat), /has no gun/);
-  }
 });
 
 test('device and supply lookup reject prototype keys and unknown values', () => {

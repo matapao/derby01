@@ -15,11 +15,11 @@ let summary: RoundSummary | null = null;
 const listeners = new Set<() => void>();
 let shots = new WeakMap<object, { team: number; actor: PlayerRef | null }>();
 let hits = new WeakSet<object>();
-const SEATS = ['Driver', 'Hood gunner', 'Trunk gunner'];
-function actor(car: Car, seat: number): PlayerRef | null {
-  const occupant = car.occ[seat];
+/** Who drives the car: the one its shots, hits and burns count for. */
+function actor(car: Car): PlayerRef | null {
+  const occupant = car.occ[0];
   if (!occupant) return null;
-  if (occupant.kind === 'bot') return { id: `bot:${car.idx}:${seat}`, name: `${SEATS[seat] ?? 'Crew'} bot` };
+  if (occupant.kind === 'bot') return { id: `bot:${car.idx}:0`, name: 'Driver bot' };
   const human = occupant.h;
   return {
     id: human.remote ? `peer:${human.peer}:${human.peerIndex}` : `local:${human.id}`,
@@ -53,23 +53,23 @@ export function resetCompetition(): void {
 export function updateCompetition(dt: number): void {
   if (!authoritative()) return;
   competition?.sample(
-    G.cars.map((car) => ({
-      team: car.team,
-      alive: car.alive,
-      speedMps: Math.hypot(car.vel.x, car.vel.z),
-      burnS: car.burn?.t ?? 0,
-      driver: actor(car, 0),
-      occupants: car.occ.flatMap((_occupant, seat) => {
-        const value = actor(car, seat);
-        return value ? [value] : [];
-      }),
-    })),
+    G.cars.map((car) => {
+      const driver = actor(car);
+      return {
+        team: car.team,
+        alive: car.alive,
+        speedMps: Math.hypot(car.vel.x, car.vel.z),
+        burnS: car.burn?.t ?? 0,
+        driver,
+        occupants: driver ? [driver] : [],
+      };
+    }),
     dt,
   );
 }
-export function recordCompetitionShot(car: Car, seat: number, projectile: object): void {
+export function recordCompetitionShot(car: Car, projectile: object): void {
   if (!authoritative()) return;
-  const participant = actor(car, seat);
+  const participant = actor(car);
   shots.set(projectile, { team: car.team, actor: participant });
   competition?.shot(car.team, participant);
 }
@@ -81,7 +81,7 @@ export function recordCompetitionHit(projectile: object): void {
   competition?.hit(shot.team, shot.actor);
 }
 export function recordCompetitionBurn(car: Car, seconds: number): void {
-  if (authoritative()) competition?.burn(car.team, actor(car, 0), seconds);
+  if (authoritative()) competition?.burn(car.team, actor(car), seconds);
 }
 export function subscribeCompetition(listener: () => void): () => void {
   listeners.add(listener);

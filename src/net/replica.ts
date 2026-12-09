@@ -1,11 +1,10 @@
 import { requireValue } from '../required-fields.ts';
 import { isDropKind } from '../gameplay/supplies.ts';
 import { acceptCompetitionSummary, resetCompetition } from '../competition.ts';
-import { gunAt } from '../gameplay/guns.ts';
 import { localDevice } from '../local-device.ts';
 import { participantState, resetSeatState } from '../gameplay/participants.ts';
 import type * as ZN from '/.skalet/net.js';
-import { GUN_SEATS, MAX_HP, TEAMS, setPaintDamage } from '../core.ts';
+import { MAX_HP, TEAMS, setPaintDamage } from '../core.ts';
 import { createCar, refreshOccupantVisuals, syncCarVisual, updatePlayerTag } from '../car.ts';
 import { G } from '../state.ts';
 import { resetBreakables, setDown, updateBreakables } from '../breakables.ts';
@@ -53,7 +52,7 @@ import { lastSetup, setLastSetup } from './context.ts';
  * The replica's side: this screen draws the host's game. It builds the host's round (the same map,
  * the same cars), moves the cars between the host's snapshots, applies each car's detail and the
  * effects, and sends its own players' controls. Nothing here decides anything: damage, points, the
- * bots and the round are the host's. Its own gunners' turrets move at once (the host follows).
+ * bots and the round are the host's.
  */
 
 const LEADER = 255; // the net module's LEADER: whoever runs the game for the space now
@@ -297,7 +296,7 @@ function buildRound(info: Record<string, unknown>): void {
     cars: cars.map((c) => ({
       team: asInt(c['team'], 0, TEAMS.length - 1, 0),
       kit: typeof c['kit'] === 'string' ? c['kit'] : 'stock',
-      seats: ['bot', 'bot', 'bot', 'bot'],
+      seats: ['bot'],
     })),
   };
   G.cars = G.cfg.cars.map((cfg, i: number) => {
@@ -305,10 +304,8 @@ function buildRound(info: Record<string, unknown>): void {
       c = cars[i]!;
     car.pos.set(asNumber(c['x'], -400, 400, 0), 0, asNumber(c['z'], -400, 400, 0));
     car.yaw = asNumber(c['yaw'], -10, 10, 0);
-    for (const s of GUN_SEATS) {
-      gunAt(car, s).yaw = defaultGunYaw(car, s);
-      gunAt(car, s).pitch = 0.02;
-    }
+    car.gun.yaw = defaultGunYaw(car);
+    car.gun.pitch = 0.02;
     return car;
   });
   // supply drops already on the map, landed
@@ -328,51 +325,44 @@ function buildRound(info: Record<string, unknown>): void {
 
 const nextLocalId = (): number => G.humans.reduce((m: number, h: Human) => Math.max(m, h.id + 1), 0);
 
-/** Who sits where: this screen's own players get views, the others are crew in the cars. */
+/**
+ * Who drives each car: this screen's own players get views, the others are drivers in the cars. Each car's row holds
+ * its driver first; older hosts sent their old gun seats after it, which are ignored.
+ */
 function applyCrew(raw: unknown): void {
   const rows = Array.isArray(raw) ? raw : [];
   const me = mySeat();
   const seen = new Set<Human>();
   let rebuilt = false;
   G.cars.forEach((car: Car, ci: number) => {
-    const row = Array.isArray(rows[ci]) ? rows[ci] : [];
-    for (let si = 0; si < car.occ.length; si++) {
-      const t = asSeatTaker(row[si]);
-      if (t === 'empty') {
-        car.occ[si] = null;
-        continue;
-      }
-      if (t === 'bot') {
-        car.occ[si] = { kind: 'bot' };
-        continue;
-      }
-      if (t.p !== me) {
-        car.occ[si] = {
-          kind: 'human',
-          h: {
-            ...participantState(-1, 'remote', car, si),
-            remote: true,
-            peer: t.p,
-            peerIndex: t.i,
-            frame: null,
-            frameAt: 0,
-            ...nameOf(t.p, t.i),
-          },
-        };
-        continue;
-      }
+    const row: unknown[] = Array.isArray(rows[ci]) ? rows[ci] : [];
+    const t = asSeatTaker(row[0]);
+    if (t === 'empty') car.occ[0] = null;
+    else if (t === 'bot') car.occ[0] = { kind: 'bot' };
+    else if (t.p !== me)
+      car.occ[0] = {
+        kind: 'human',
+        h: {
+          ...participantState(-1, 'remote', car, 0),
+          remote: true,
+          peer: t.p,
+          peerIndex: t.i,
+          frame: null,
+          frameAt: 0,
+          ...nameOf(t.p, t.i),
+        },
+      };
+    else {
       let h = G.humans.find((x: Human) => x.localIndex === t.i);
       if (!h) {
-        h = lifecycle().makeHuman(nextLocalId(), localDevice(), car, si);
+        h = lifecycle().makeHuman(nextLocalId(), localDevice(), car, 0);
         h.localIndex = t.i;
         G.humans.push(h);
         rebuilt = true;
       }
       Object.assign(h, localNameOf(t.i));
-      if (h.car !== car || h.seat !== si) {
-        resetSeatState(h, car, si);
-      }
-      car.occ[si] = { kind: 'human', h };
+      if (h.car !== car || h.seat !== 0) resetSeatState(h, car, 0);
+      car.occ[0] = { kind: 'human', h };
       seen.add(h);
     }
   });
@@ -454,26 +444,18 @@ function applySnapshots(): void {
       car.paint.emissiveIntensity = 0;
       refreshOccupantVisuals(car);
     }
-    for (const seat of GUN_SEATS) {
-      const g = gunAt(car, seat),
-        ga = ca.guns[seat - 1]!,
-        gb = cb.guns[seat - 1]!;
-      const mine = G.humans.some(
-        (h: Human) => h.car === car && h.seat === seat && h.aim, // (a driver's gun is the host's: it aims itself)
-      );
-      if (!mine) {
-        g.yaw = lerpA(ga.yaw, gb.yaw, t);
-        g.pitch = mix(ga.pitch, gb.pitch, t);
-        g.zoom = gb.zoom;
-      }
-      g.loft = mix(ga.loft, gb.loft, t);
-      g.heat = gb.heat;
-      g.recoil = gb.recoil;
-      if (gb.jam && !g.jam && mine) SFX.fail();
-      g.overheat = gb.overheat;
-      g.jam = gb.jam;
-      g.firing = gb.firing;
-    }
+    // the hood gun is the host's: it aims and fires by itself
+    const g = car.gun,
+      ga = ca.gun,
+      gb = cb.gun;
+    g.yaw = lerpA(ga.yaw, gb.yaw, t);
+    g.pitch = mix(ga.pitch, gb.pitch, t);
+    g.loft = mix(ga.loft, gb.loft, t);
+    g.heat = gb.heat;
+    g.recoil = gb.recoil;
+    g.overheat = gb.overheat;
+    g.jam = gb.jam;
+    g.firing = gb.firing;
   });
 }
 
@@ -486,7 +468,6 @@ function playerControls(h: Human, dt: number): Controls {
     return NO_CONTROLS;
   }
   const frame: Controls = {
-    ...NO_CONTROLS,
     throttle: ctl.throttle,
     steer: ctl.steer,
     handbrake: ctl.handbrake,
@@ -494,9 +475,6 @@ function playerControls(h: Human, dt: number): Controls {
   };
   // a player only drives: the hood gun aims and fires by itself on the host (autogun.ts)
   if (ctl.camP) h.camMode = h.camMode === 'chase' ? 'cockpit' : 'chase';
-  h.lookBack = false;
-  h.relYawF = 0;
-  h.relYawB = 0;
   return frame;
 }
 
@@ -579,8 +557,6 @@ function setWaiting(text: string): void {
   if (p) p.textContent = text;
 }
 
-const ROLES = ['Driver'];
-
 /** The host's setup, read only: who sits where. This screen's own seats are marked "you". */
 function showWaiting(): void {
   const el = waitingEl();
@@ -602,15 +578,14 @@ function showWaiting(): void {
     const name = document.createElement('b');
     name.textContent = `${ci + 1} · ${team.name}`;
     row.append(name);
-    const seats = Array.isArray(c['seats']) ? c['seats'] : [];
-    ROLES.forEach((role, ri) => {
-      const t = asSeatTaker(seats[ri]);
-      const span = document.createElement('span');
-      const you = t !== 'bot' && t !== 'empty' && t.p === me;
-      span.textContent = `${role}: ${t === 'bot' ? 'CPU' : t === 'empty' ? '–' : you ? 'you' : nameOf(t.p, t.i).name}`;
-      if (you) span.className = 'you';
-      row.append(span);
-    });
+    // the driver: the first seat (older hosts listed their old gun seats after it)
+    const seats: unknown[] = Array.isArray(c['seats']) ? c['seats'] : [];
+    const t = asSeatTaker(seats[0]);
+    const span = document.createElement('span');
+    const you = t !== 'bot' && t !== 'empty' && t.p === me;
+    span.textContent = `Driver: ${t === 'bot' ? 'CPU' : t === 'empty' ? '–' : you ? 'you' : nameOf(t.p, t.i).name}`;
+    if (you) span.className = 'you';
+    row.append(span);
     list.append(row);
   });
   setWaiting(cars.length ? 'Waiting for the host to start.' : 'Connecting to the host…');

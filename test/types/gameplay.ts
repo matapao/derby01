@@ -14,7 +14,7 @@ export function checkContracts(car: Car, vehicle: VehicleState, frame: ControlFr
   // @ts-expect-error tyre health is not text
   vehicle.sys.tireHp[0] = 'flat';
   // @ts-expect-error firing is a boolean
-  vehicle.gun[1].firing = 1;
+  vehicle.gun.firing = 1;
   // @ts-expect-error direction taps are a closed set
   frame.tap = 'north';
   // @ts-expect-error score totals cannot become strings

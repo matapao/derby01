@@ -16,7 +16,6 @@ export interface GunSnap {
   loft: number;
   heat: number;
   recoil: number;
-  zoom: number;
   overheat: boolean;
   jam: boolean;
   firing: boolean;
@@ -43,7 +42,8 @@ export interface CarSnap {
   hp: number;
   boostFuel: number;
   burnT: number;
-  guns: [GunSnap, GunSnap];
+  /** The hood gun. */
+  gun: GunSnap;
 }
 export interface Snapshot {
   /** Hub time it was taken, in ms. */
@@ -64,13 +64,28 @@ const wrap = (a: number): number => {
 const putUnit = (w: Writer, v: number): Writer => w.i8(Math.round(Math.max(-1, Math.min(1, v || 0)) * 127));
 const getUnit = (r: Reader): number => Math.max(-1, r.i8() / 127);
 
+/**
+ * Each car still carries a second gun slot on the wire, after the hood gun: once the trunk gun's, now reserved and kept
+ * so the layout (and recordings of it) stays the same. It is written idle and read past.
+ */
+const RESERVED_GUN: Readonly<GunSnap> = {
+  yaw: 0,
+  pitch: 0,
+  loft: 0,
+  heat: 0,
+  recoil: 0,
+  overheat: false,
+  jam: false,
+  firing: false,
+};
+
 function writeGun(w: Writer, g: GunSnap): void {
   w.q16(wrap(g.yaw), -PI, PI)
     .q16(g.pitch, -0.6, 1.2)
     .q8(g.loft, 0, 0.8)
     .q8(g.heat, 0, 1)
     .q8(g.recoil, 0, 1)
-    .q8(g.zoom, 0, 1);
+    .u8(0); // reserved (once the zoom), kept for the wire format
   w.u8((g.overheat ? 1 : 0) | (g.jam ? 2 : 0) | (g.firing ? 4 : 0));
 }
 function readGun(r: Reader): GunSnap {
@@ -78,10 +93,10 @@ function readGun(r: Reader): GunSnap {
     pitch = r.q16(-0.6, 1.2),
     loft = r.q8(0, 0.8),
     heat = r.q8(0, 1),
-    recoil = r.q8(0, 1),
-    zoom = r.q8(0, 1);
+    recoil = r.q8(0, 1);
+  r.u8(); // reserved
   const f = r.u8();
-  return { yaw, pitch, loft, heat, recoil, zoom, overheat: !!(f & 1), jam: !!(f & 2), firing: !!(f & 4) };
+  return { yaw, pitch, loft, heat, recoil, overheat: !!(f & 1), jam: !!(f & 2), firing: !!(f & 4) };
 }
 
 export function writeSnapshot(w: Writer, s: Snapshot): Writer {
@@ -102,8 +117,8 @@ export function writeSnapshot(w: Writer, s: Snapshot): Writer {
     w.q16(c.vx, -90, 90).q16(c.vy, -60, 60).q16(c.vz, -90, 90).q16(c.yawRate, -20, 20);
     putUnit(putUnit(putUnit(putUnit(w, c.steer), c.throttle), c.leanP), c.leanR).q8(c.land, 0, 2);
     w.q8(c.hp, 0, 100).q8(c.boostFuel, 0, 1).q8(c.burnT, 0, 15);
-    writeGun(w, c.guns[0]);
-    writeGun(w, c.guns[1]);
+    writeGun(w, c.gun);
+    writeGun(w, RESERVED_GUN);
   }
   return w;
 }
@@ -135,7 +150,8 @@ export function readSnapshot(r: Reader, maxCars = 8): Snapshot | null {
     const hp = r.q8(0, 100),
       boostFuel = r.q8(0, 1),
       burnT = r.q8(0, 15);
-    const guns: [GunSnap, GunSnap] = [readGun(r), readGun(r)];
+    const gun = readGun(r);
+    readGun(r); // the reserved slot
     cars.push({
       alive: !!(f & 1),
       grounded: !!(f & 2),
@@ -158,52 +174,40 @@ export function readSnapshot(r: Reader, maxCars = 8): Snapshot | null {
       hp,
       boostFuel,
       burnT,
-      guns,
+      gun,
     });
   }
   return r.overrun ? null : { time, state, timer, cars };
 }
 
-/** One player's controls: what is held right now, and for a gunner where the gun points. */
+/** One player's controls: what is held right now. A player only drives: the hood gun fires by itself. */
 export interface Controls {
   throttle: number;
   steer: number;
   handbrake: boolean;
   boost: boolean;
-  fire: boolean;
-  zoom: boolean;
-  /** A gunner aims on their own screen: the host takes the angles, and where the crosshair lands. */
-  aimYaw: number;
-  aimPitch: number;
-  aimX: number;
-  aimY: number;
-  aimZ: number;
 }
 export const NO_CONTROLS: Readonly<Controls> = {
   throttle: 0,
   steer: 0,
   handbrake: false,
   boost: false,
-  fire: false,
-  zoom: false,
-  aimYaw: 0,
-  aimPitch: 0,
-  aimX: 0,
-  aimY: 0,
-  aimZ: 0,
 };
+
+/**
+ * After the flags byte, each player's controls carry five reserved 16-bit fields (where a gunner once aimed), and the
+ * flags two reserved bits (4 and 8: fire and zoom). They are written as zeros and read past, so the layout stays the
+ * same.
+ */
+const RESERVED_AIM_FIELDS = 5;
 
 /** Controls for each of this screen's players, by their index on this screen. */
 export function writeControls(w: Writer, list: readonly (readonly [number, Controls])[]): Writer {
   w.u8(list.length);
   for (const [i, c] of list) {
     putUnit(putUnit(w.u8(i), c.throttle), c.steer);
-    w.u8((c.handbrake ? 1 : 0) | (c.boost ? 2 : 0) | (c.fire ? 4 : 0) | (c.zoom ? 8 : 0));
-    w.q16(wrap(c.aimYaw), -PI, PI)
-      .q16(c.aimPitch, -0.6, 1.2)
-      .q16(c.aimX, -400, 400)
-      .q16(c.aimY, -30, 90)
-      .q16(c.aimZ, -400, 400);
+    w.u8((c.handbrake ? 1 : 0) | (c.boost ? 2 : 0));
+    for (let k = 0; k < RESERVED_AIM_FIELDS; k++) w.u16(0);
   }
   return w;
 }
@@ -217,27 +221,8 @@ export function readControls(r: Reader, max = 4): [number, Controls][] | null {
       throttle = getUnit(r),
       steer = getUnit(r),
       f = r.u8();
-    const aimYaw = r.q16(-PI, PI),
-      aimPitch = r.q16(-0.6, 1.2),
-      aimX = r.q16(-400, 400),
-      aimY = r.q16(-30, 90),
-      aimZ = r.q16(-400, 400);
-    out.push([
-      i,
-      {
-        throttle,
-        steer,
-        handbrake: !!(f & 1),
-        boost: !!(f & 2),
-        fire: !!(f & 4),
-        zoom: !!(f & 8),
-        aimYaw,
-        aimPitch,
-        aimX,
-        aimY,
-        aimZ,
-      },
-    ]);
+    for (let k = 0; k < RESERVED_AIM_FIELDS; k++) r.u16();
+    out.push([i, { throttle, steer, handbrake: !!(f & 1), boost: !!(f & 2) }]);
   }
   return r.overrun ? null : out;
 }

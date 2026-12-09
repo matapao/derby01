@@ -35,9 +35,9 @@ Portable `src/gameplay/` rules receive state, tuning and effects explicitly, wit
 - `main.ts` binds `ScoreEvent` to `sharedfx.playScoreEvent` before boot. Delivery is synchronous for recording; popups belong in `points-ui.ts`.
 - `D` holds validated tuning. Preserve retained object references; refresh derived values through `onData()`.
 - Fixed-step rules own outcomes. Rendering/audio interpolate without changing them. Shared effects use seeded randomness; audio uses independent randomness.
-- `gameplay/body-damage.ts` owns collision wear and the loose-before-detached transition. Optional bounded car detail replicates all six panel states. `car-panel-motion.ts` caches hinges and moves existing meshes; dents use canonical rest positions and turrets remain chassis-mounted.
+- `gameplay/body-damage.ts` owns collision wear and the loose-before-detached transition. Optional bounded car detail replicates all six panel states. `car-panel-motion.ts` caches hinges and moves existing meshes; dents use canonical rest positions and the hood turret remains chassis-mounted.
 - A panel repair names the loosening generation it is for, so it cannot tighten a panel that came loose again since. The host tightens loose attached panels when a car drives over a bumper drop; that resets their wear without restoring chassis health.
-- Keep `core.ts` world/car axes and seat indices consistent across cameras, physics and codecs. Geometry results never share mutable scratch state.
+- Keep `core.ts` world/car axes consistent across cameras, physics and codecs. A car holds one person, the driver: seat indices stay 0. Geometry results never share mutable scratch state.
 - Focus/control loss clears held and one-shot input. Dispose owned resources; preserve shared geometry/materials.
 - Relative asset URLs support versioned mounts. Build before play. Visible front-cover credits describe installed assets; candidates stay separate.
 - `index.html`'s policy limits scripts, plugins, `<base>` and forms only. Where the game connects and loads from is the page server's: in a host's sandboxed frame Safari matches `'self'` to nothing.
@@ -54,6 +54,8 @@ Explicit car/HUD contracts cannot become arbitrary property bags; `test/types/` 
 `net/effect-types.ts` derives effect argument tuples. Append-only wire IDs must match codecs;
 the registry rejects duplicate IDs and recording through the wrong function. Invalid/truncated reads never reach presentation.
 Rate accounting settles on unknown IDs and exceptions. The reserved explosion cause stays reserved and is rejected.
+The binary layouts keep slots from the old gun seats: each car's second gun in a snapshot, the aim fields and fire/zoom
+bits of the controls, and the seat byte of a shot are written as fixed values and read past, so recordings still read.
 The local HTTP server confines reads to its real build root and binds loopback only.
 
 ## Sound and browser services

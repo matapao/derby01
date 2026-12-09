@@ -109,7 +109,11 @@ try {
     JSON.stringify(obs().you),
   );
   const me = obs().you.car as number;
-  check("it joined as a driver (the host gives newcomers a bot's driving seat)", obs().you.seat === 'driver');
+  check(
+    "it joined as a driver (the host gives newcomers a bot's driving seat)",
+    obs().cars[me]?.driver === 'you',
+    JSON.stringify(obs().cars[me]),
+  );
   await until('playing', () => obs().state === 'playing', 30000);
   const o1 = obs();
   check(
@@ -220,7 +224,7 @@ try {
     const g = await gameTime();
     while ((await gameTime()) - g < s) {
       await park(ahead);
-      if (await A.evaluate<boolean>(`derby.G.cars[${me}].gun[1].firing`)) shots++;
+      if (await A.evaluate<boolean>(`derby.G.cars[${me}].gun.firing`)) shots++;
       await sleep(200);
     }
     return shots;
@@ -239,7 +243,7 @@ try {
   await firingFor(12, 3);
   check(
     'held on the car, it overheats and stops',
-    await A.evaluate<boolean>(`derby.G.cars[${me}].gun[1].overheat && !derby.G.cars[${me}].gun[1].firing`),
+    await A.evaluate<boolean>(`derby.G.cars[${me}].gun.overheat && !derby.G.cars[${me}].gun.firing`),
   );
   session.act({});
 

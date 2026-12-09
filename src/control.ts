@@ -1,6 +1,5 @@
 import { requireValue } from './required-fields.ts';
 import { bindInputFocusLoss } from './browser-input-lifecycle.ts';
-import { gunAt, gunKey } from './gameplay/guns.ts';
 import { usesMouse } from './device-mode.ts';
 import type { LocalHuman } from './human-types.ts';
 import type { BotState, Car, Occupant } from './car-types.ts';
@@ -189,15 +188,16 @@ export function readControls(h: LocalHuman, dt: number): ControlFrame {
 // =====================================================================
 //  Seats, people and bots
 // =====================================================================
-export function defaultGunYaw(car: Car, s: number) {
-  return car.yaw + TURRETS[gunKey(s)].center;
+export function defaultGunYaw(car: Car) {
+  return car.yaw + TURRETS.hood.center;
 }
-export function clampGunToArc(car: Car, s: number) {
-  const g = gunAt(car, s),
-    t = TURRETS[gunKey(s)];
+export function clampGunToArc(car: Car) {
+  const g = car.gun,
+    t = TURRETS.hood,
+    limits = D.car.turrets.hood;
   const rel = clamp(wrapPi(g.yaw - car.yaw - t.center), -t.arc, t.arc);
   g.yaw = wrapPi(car.yaw + t.center + rel);
-  g.pitch = clamp(g.pitch, D.car.turrets[gunKey(s)].pitchMin, D.car.turrets[gunKey(s)].pitchMax);
+  g.pitch = clamp(g.pitch, limits.pitchMin, limits.pitchMax);
 }
 
 export function updateHumanControls(h: LocalHuman, dt: number) {
@@ -219,14 +219,6 @@ export function updateHumanControls(h: LocalHuman, dt: number) {
     });
   else Object.assign(car.ctrl, { throttle: 0, steer: ctl.steer, handbrake: true, boost: false });
   if (ctl.camP) h.camMode = h.camMode === 'chase' ? 'cockpit' : 'chase';
-  h.lookBack = false;
-  const other = gunAt(car, 2);
-  other.firing = false;
-  other.zoom = 0;
-  h.relYawF = 0;
-  h.relYawB = 0;
-  other.yaw = wrapPi(car.yaw + TURRETS.trunk.center);
-  clampGunToArc(car, 2);
 }
 
 export function cycleWatch(h: LocalHuman) {

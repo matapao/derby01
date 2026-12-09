@@ -1,6 +1,5 @@
 import { requireValue } from '../required-fields.ts';
 import { currentCompetitionSummary } from '../competition.ts';
-import { gunAt } from '../gameplay/guns.ts';
 import { crew, sendCrew, resetCrew } from './crew.ts';
 import type * as ZN from '/.skalet/net.js';
 import { refreshOccupantVisuals, updatePlayerTag } from '../car.ts';
@@ -357,7 +356,6 @@ function snapshot(time: number): Snapshot {
     loft: g.loft || 0,
     heat: g.heat,
     recoil: g.recoil,
-    zoom: g.zoom,
     overheat: !!g.overheat,
     jam: !!g.jam,
     firing: !!g.firing,
@@ -388,7 +386,7 @@ function snapshot(time: number): Snapshot {
       hp: c.hp,
       boostFuel: c.boostFuel,
       burnT: c.burn ? c.burn.t : 0,
-      guns: [gun(gunAt(c, 1)), gun(gunAt(c, 2))],
+      gun: gun(c.gun),
     })),
   };
 }
@@ -412,11 +410,13 @@ function takeOverSetup(pub: Record<string, unknown>): Setup | null {
   if (cars.length < 2 || cars.length > 8) return null; // 2 to 8 cars, one per team colour
   const me = mySeat(),
     mine = new Map<number, string>(G.humans.map((h) => [h.localIndex ?? 0, h.device]));
+  const driverSlot = (t: SeatTaker): string =>
+    t === 'bot' || t === 'empty' ? 'bot' : t.p === me ? (mine.get(t.i) ?? localDevice()) : PEER_SLOT + t.p;
   return {
     botSkill: asInt(pub['botSkill'], 0, 2, now.botSkill),
     mapSeed: asInt(pub['mapSeed'], 1, 99999, now.mapSeed),
     cars: cars.map((c, ci) => {
-      const seats = Array.isArray(c['seats']) ? c['seats'] : [];
+      const seats: unknown[] = Array.isArray(c['seats']) ? c['seats'] : [];
       const kit =
         typeof c['kit'] === 'string' && Object.hasOwn(KIT_NAMES, c['kit'])
           ? c['kit']
@@ -424,12 +424,7 @@ function takeOverSetup(pub: Record<string, unknown>): Setup | null {
       return {
         team: ci,
         kit,
-        seats: [0, 1, 2].map((si) => {
-          if (si > 0) return 'bot';
-          const t = asSeatTaker(seats[si]);
-          if (t === 'bot' || t === 'empty') return 'bot';
-          return t.p === me ? (mine.get(t.i) ?? localDevice()) : PEER_SLOT + t.p;
-        }),
+        seats: [driverSlot(asSeatTaker(seats[0]))], // the driver (an older host listed its gun seats after)
       };
     }),
   };

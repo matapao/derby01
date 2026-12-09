@@ -36,53 +36,32 @@ onData(() => {
 });
 
 // Car-local space: +Z = forward, +X = left side, +Y = up, ground at y = 0.
-// Everyone sits inside. The driver is front left; both guns are small remote turrets.
+// One person per car: the driver, front left. The hood gun is a small remote turret that fires by itself.
 export const SEATS: {
   key: string;
   label: string;
   role: string;
   eye?: [number, number, number];
-  turret?: 'hood' | 'trunk';
-}[] = [
-  { key: 'driver', label: 'Driver', role: 'DRIVER', eye: [0.38, 1.2, 0.08] },
-  { key: 'hood', label: 'Rear left · hood gun', role: 'HOOD GUNNER', turret: 'hood' },
-  { key: 'trunk', label: 'Rear right · trunk gun', role: 'TRUNK GUNNER', turret: 'trunk' },
-];
-// where they sit: the driver front left, and the two gunners in the back, wearing goggles that show
-// them the camera on their turret (the hood one and the trunk one)
-export const SEAT_INSIDE: [number, number, number][] = [
-  [0.4, 1.16, 0.02],
-  [0.4, 1.14, -0.85],
-  [-0.4, 1.14, -0.85],
-];
-export const GUN_SEATS = [1, 2] as const;
-// what the seats are called (data/car.json)
-onData(() =>
-  SEATS.forEach((s, i) => Object.assign(s, D.car.seats[(['driver', 'hood', 'trunk'] as const)[i]!])),
-);
-// Turret mounts: position on the car, the direction it faces at rest, and how far it can swing.
-export const TURRETS: Record<
-  'hood' | 'trunk',
-  { pos: [number, number, number]; center: number; arc: number; cam: [number, number, number] }
-> = {
-  // cam: how far behind / above the gun its gunner's camera sits
-  hood: { pos: [0, 0.915, 1.45], center: 0, arc: 0.42, cam: [1.3, 0.68, -0.08] },
-  trunk: { pos: [0, 0.84, -1.72], center: Math.PI, arc: 0.42, cam: [1.3, 0.72, -0.08] },
+}[] = [{ key: 'driver', label: 'Driver', role: 'DRIVER', eye: [0.38, 1.2, 0.08] }];
+// where the driver sits
+export const SEAT_INSIDE: [number, number, number][] = [[0.4, 1.16, 0.02]];
+// what the seat is called (data/car.json)
+onData(() => Object.assign(requireValue(SEATS[0]), D.car.seats.driver));
+// The turret mount: position on the car, the direction it faces at rest, and how far it can swing.
+export const TURRETS: Record<'hood', { pos: [number, number, number]; center: number; arc: number }> = {
+  hood: { pos: [0, 0.915, 1.45], center: 0, arc: 0.42 },
 };
-// which way each faces and how far it swings (data/car.json); where it is mounted is the model's
-onData(() => {
-  for (const k of ['hood', 'trunk'] as const)
-    Object.assign(TURRETS[k], { center: D.car.turrets[k].facing, arc: D.car.turrets[k].arc });
-});
+// which way it faces and how far it swings (data/car.json); where it is mounted is the model's
+onData(() => Object.assign(TURRETS.hood, { center: D.car.turrets.hood.facing, arc: D.car.turrets.hood.arc }));
 
 // Input devices. Devices that share a resource cannot be used by two people at once.
 export { DEVICES, deviceInfo } from './gameplay/devices.ts';
 export const isHumanSlot = (s: string | null | undefined): s is string =>
   typeof s === 'string' && s.length > 0 && s !== 'bot' && s !== 'empty';
 
-// Both turrets are paintball markers. Balls fly in an arc (the gun lofts them onto the crosshair).
-// The marker barely cools while firing, so holding the trigger overheats it in about three seconds;
-// a hot marker can jam (a ball breaks in the breech) and its gunner has to clear it.
+// The turret is a paintball marker. Balls fly in an arc (the gun lofts them onto its aim point).
+// The marker barely cools while firing, so firing on and on overheats it in about three seconds;
+// then it waits until it has cooled.
 export const GUN = D.guns; // (data/guns.json)
 
 const CAR_HW = 0.97,

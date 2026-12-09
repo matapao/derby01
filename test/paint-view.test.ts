@@ -2,8 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   drawPaintLayer,
-  fadeCameraPaint,
-  paintViewSurface,
+  windshieldOverlay,
   wipeShieldPaint,
   type PaintLayerContext,
   type PaintSurface,
@@ -21,14 +20,6 @@ interface DrawState {
 
 type Operation =
   | { kind: 'image'; image: CanvasImageSource; alpha: number }
-  | { kind: 'clear'; bounds: number[] }
-  | {
-      kind: 'fill';
-      bounds: number[];
-      alpha: number;
-      composite: GlobalCompositeOperation;
-      style: DrawState['fillStyle'];
-    }
   | { kind: 'path' }
   | { kind: 'arc'; x: number; y: number; r: number }
   | { kind: 'close' }
@@ -68,20 +59,8 @@ function canvasTrace() {
       assert.ok(saved, 'each restore must have a matching save');
       Object.assign(context, saved);
     },
-    clearRect(...bounds) {
-      operations.push({ kind: 'clear', bounds });
-    },
     drawImage(image) {
       operations.push({ kind: 'image', image, alpha: context.globalAlpha });
-    },
-    fillRect(...bounds) {
-      operations.push({
-        kind: 'fill',
-        bounds,
-        alpha: context.globalAlpha,
-        composite: context.globalCompositeOperation,
-        style: context.fillStyle,
-      });
     },
     beginPath() {
       operations.push({ kind: 'path' });
@@ -141,34 +120,17 @@ function surface(): PaintSurface {
   };
 }
 
-test('paint surfaces follow active seats without duplicating cockpit windshield effects', () => {
-  assert.equal(paintViewSurface(0, 'chase', true), 'shield');
-  assert.equal(paintViewSurface(0, 'cockpit', true), null);
-  assert.equal(paintViewSurface(0, 'unknown', true), null);
-  for (const mode of ['chase', 'cockpit', 'unknown']) {
-    assert.equal(paintViewSurface(1, mode, true), 'hood');
-    assert.equal(paintViewSurface(2, mode, true), 'trunk');
-    assert.equal(paintViewSurface(3, mode, true), null);
-  }
-  for (const seat of [0, 1, 2, 3, -1, 4, NaN, Infinity]) {
-    assert.equal(paintViewSurface(seat, 'chase', false), null);
-    if (seat < 0 || seat > 3 || !Number.isFinite(seat))
-      assert.equal(paintViewSurface(seat, 'chase', true), null);
-  }
-});
-
-test('camera feeds retain lens paint but never draw cracks or wipers, even with contaminated state', () => {
-  const trace = canvasTrace();
-  const lens = surface();
-  drawPaintLayer(trace.context, lens, 640, 360, false);
-  assert.deepEqual(trace.operations, [{ kind: 'image', image: lens.cv, alpha: 0.94 }]);
-  trace.assertRestored();
+test('windshield paint goes over the chase view only, never twice over the cockpit glass', () => {
+  assert.equal(windshieldOverlay('chase', true), true);
+  assert.equal(windshieldOverlay('cockpit', true), false);
+  assert.equal(windshieldOverlay('unknown', true), false);
+  for (const mode of ['chase', 'cockpit', 'unknown']) assert.equal(windshieldOverlay(mode, false), false);
 });
 
 test('the driver windshield retains cracks, painted glass and scaled moving blades', () => {
   const trace = canvasTrace();
   const shield = surface();
-  drawPaintLayer(trace.context, shield, 200, 100, true);
+  drawPaintLayer(trace.context, shield, 200, 100);
   const images = trace.operations.filter((operation) => operation.kind === 'image');
   assert.equal(images.length, 2);
   assert.equal(images[0]?.image, shield.crack?.cv, 'cracks remain beneath windshield paint');
@@ -190,7 +152,7 @@ test('the driver windshield retains cracks, painted glass and scaled moving blad
   assert.ok(Math.abs((lines[0]?.y ?? Infinity) - 40) < 1e-10);
   shield.ang = Math.PI / 2;
   const rotated = canvasTrace();
-  drawPaintLayer(rotated.context, shield, 200, 100, true);
+  drawPaintLayer(rotated.context, shield, 200, 100);
   const endpoint = rotated.operations.find((operation) => operation.kind === 'line');
   assert.ok(endpoint?.kind === 'line');
   assert.ok(Math.abs(endpoint.x - 20) < 1e-10);
@@ -204,60 +166,12 @@ test('clean driver glass has no crack image and keeps its fainter wiper blades',
   const shield = surface();
   shield.cover = 0;
   if (shield.crack) shield.crack.level = 0;
-  drawPaintLayer(trace.context, shield, 200, 100, true);
+  drawPaintLayer(trace.context, shield, 200, 100);
   assert.equal(trace.operations.filter((operation) => operation.kind === 'image').length, 1);
   assert.equal(
     trace.operations.find((operation) => operation.kind === 'stroke')?.style,
     'rgba(10,10,12,0.5)',
   );
-  trace.assertRestored();
-});
-
-test('camera paint fades uniformly with frame-rate independent retention and bounded resume jumps', () => {
-  const trace = canvasTrace();
-  const once = fadeCameraPaint(trace.context, 320, 180, 0.7, 0.1);
-  assert.ok(once > 0 && once < 0.7);
-  assert.equal(trace.operations.length, 1);
-  const fill = trace.operations[0];
-  assert.ok(fill?.kind === 'fill');
-  assert.deepEqual(fill.bounds, [0, 0, 320, 180]);
-  assert.equal(fill.composite, 'destination-out');
-  assert.equal(fill.alpha, 1);
-  assert.match(String(fill.style), /^rgba\(0,0,0,0\./);
-  const halves = canvasTrace();
-  const half = fadeCameraPaint(halves.context, 320, 180, 0.7, 0.05);
-  const twice = fadeCameraPaint(halves.context, 320, 180, half, 0.05);
-  assert.ok(Math.abs(once - twice) < 1e-12);
-  const resumed = canvasTrace();
-  const capped = canvasTrace();
-  assert.equal(
-    fadeCameraPaint(resumed.context, 320, 180, 0.7, 100),
-    fadeCameraPaint(capped.context, 320, 180, 0.7, 0.25),
-  );
-  assert.deepEqual(resumed.operations, capped.operations);
-  assert.ok(fadeCameraPaint(trace.context, 320, 180, 2, 0.1) < 1);
-  trace.assertRestored();
-  halves.assertRestored();
-  resumed.assertRestored();
-  capped.assertRestored();
-});
-
-test('paused or malformed timing never mutates camera paint; tiny residue clears completely', () => {
-  for (const dt of [0, -1, NaN, Infinity, -Infinity]) {
-    const trace = canvasTrace();
-    assert.equal(fadeCameraPaint(trace.context, 320, 180, 0.5, dt), 0.5);
-    assert.deepEqual(trace.operations, []);
-    trace.assertRestored();
-  }
-  for (const cover of [0, -1, NaN, Infinity]) {
-    const trace = canvasTrace();
-    assert.ok(Object.is(fadeCameraPaint(trace.context, 320, 180, cover, 0.1), cover));
-    assert.deepEqual(trace.operations, []);
-    trace.assertRestored();
-  }
-  const trace = canvasTrace();
-  assert.equal(fadeCameraPaint(trace.context, 320, 180, 0.002, 0.1), 0);
-  assert.deepEqual(trace.operations, [{ kind: 'clear', bounds: [0, 0, 320, 180] }]);
   trace.assertRestored();
 });
 
@@ -301,11 +215,6 @@ test('the wipers only erase the paint they sweep, and one sweep leaves most of i
   );
   for (const operation of trace.operations)
     if (operation.kind === 'arc') assert.ok([90, 270].includes(operation.x) && operation.y === 214);
-  assert.equal(
-    trace.operations.some((operation) => operation.kind === 'fill' || operation.kind === 'clear'),
-    false,
-    'nothing clears the glass outright',
-  );
   // sweeping back the other way erases the same arc
   const back = canvasTrace();
   assert.equal(wipeShieldPaint(back.context, shieldGlass(0.4), 3, 1.3), cover);

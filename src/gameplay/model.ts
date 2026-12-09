@@ -59,7 +59,6 @@ export interface GunState {
   jam: boolean;
   recoil: number;
   firing: boolean;
-  zoom: number;
   aimPoint: Vector3;
   loft?: number;
 }
@@ -83,7 +82,8 @@ export interface VehicleState extends Pose {
   ctrl: DriveControls;
   sys: CarSystems;
   mods: HandlingModifiers;
-  gun: [null, GunState, GunState, null];
+  /** The hood gun: it fires by itself (autogun.ts). */
+  gun: GunState;
   burn?: BurnState;
   lastHitBy: VehicleState | null;
   lastHitTime: number;

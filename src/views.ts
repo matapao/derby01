@@ -4,11 +4,10 @@ import { requireValue } from './required-fields.ts';
 import type { Car } from './car-types.ts';
 import { setHtml } from './browser-dom.ts';
 import { createChaseState, advanceChaseOrbit, type ChaseState } from './gameplay/camera-state.ts';
-import { gunAt, isGunSeat, gunKey } from './gameplay/guns.ts';
 import { bindHumanHud } from './hud.ts';
 import type { LocalHuman, HumanHud, HudTextKey } from './human-types.ts';
 import * as THREE from 'three';
-import { $, SEATS, TEAMS, TURRETS, _q1, _v1, _v2, clamp, damp, lerp, pick, rand, wrapPi } from './core.ts';
+import { $, SEATS, TEAMS, _q1, _v1, clamp, damp, pick, rand } from './core.ts';
 import {
   OBSTACLES,
   arenaNormal,
@@ -28,8 +27,7 @@ import { SFX } from './audio.ts';
 import { drawPaintOverlay } from './paint.ts';
 import { drawRadarScreen } from './radar.ts';
 import { POINTS, burnPoints } from './score.ts';
-import { _dir } from './combat.ts';
-import { aimDir, rayBox } from './gameplay/geometry.ts';
+import { rayBox } from './gameplay/geometry.ts';
 import { carAlerts } from './systems.ts';
 import { syncTouch } from './touch.ts';
 
@@ -133,14 +131,14 @@ export function updateCamera(h: LocalHuman, dt: number) {
       h.watch = alive.find((c) => c.team === h.car.team) || alive[0] || h.watch;
     }
     chaseCamera(cam, h.watch || h.car, h, dt, 9, 3.6, 0.35);
-  } else if (h.seat === 0) {
+  } else {
     const car = h.car;
     h.boostFov = damp(h.boostFov || 0, car.boosting ? 8 : 0, 4, dt); // nitro: a little wider, for the speed
     fov += h.boostFov;
     if (h.camMode === 'chase') chaseCamera(cam, car, h, dt);
     else {
       // Sitting IN the car: looking forward through the windshield
-      const g = gunAt(car, 1);
+      const g = car.gun;
       const e = [0.14, 1.2, 0.08];
       car.body.updateWorldMatrix(true, false);
       cam.position
@@ -151,20 +149,6 @@ export function updateCamera(h: LocalHuman, dt: number) {
       h.camYaw = car.yaw;
       fov = 74 + h.boostFov;
     }
-  } else {
-    // the turret camera, seen through the gunner's goggles: just over the shoulder of the little turret
-    const car = h.car,
-      g = gunAt(car, h.seat),
-      t = TURRETS[gunKey(h.seat)],
-      m = t.pos;
-    aimDir(g.yaw, g.pitch, _dir);
-    car.root.updateWorldMatrix(true, false);
-    const pivot = _v2.set(m[0], m[1] + 0.17, m[2]).applyMatrix4(car.root.matrixWorld);
-    cam.position.copy(pivot).addScaledVector(_dir, -t.cam[0]);
-    cam.position.y += t.cam[1];
-    _e.set(g.pitch + t.cam[2] + g.recoil * 0.01, g.yaw + Math.PI, 0);
-    cam.quaternion.setFromEuler(_e);
-    fov = lerp(72, 40, g.zoom);
   }
   // shake
   if (h.shake > 0.001) {
@@ -209,7 +193,6 @@ export function buildHud() {
       <div class="cross"></div><div class="hitmark"></div><div class="dmgflash"></div>
       <div class="vp-msg"></div><div class="lockhint hidden">Click to use the mouse</div>
       <div class="vp-burn"></div><div class="vp-pts"></div>
-      <div class="camfeed"><i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br br2"></i><span class="camtag"></span><span class="camdata"></span></div>
       <div class="vp-status"></div>
       <div class="vp-hp"><div class="cap"><span class="carname"></span><span class="hpnum"></span></div><div class="bar"><i></i></div></div>
       <canvas class="vp-map"></canvas>
@@ -275,24 +258,7 @@ export function updateHud(dt: number) {
       u.last.team = car.team;
       u.el.style.setProperty('--team', requireValue(TEAMS[car.team]).ui);
     }
-    // the gunners sit in the back with goggles on, watching the camera on their turret
-    const camFeed = !dead && isGunSeat(h.seat);
-    if (u.last.camFeed !== camFeed) {
-      u.last.camFeed = camFeed;
-      u.el.classList.toggle('cam', camFeed);
-    }
-    if (camFeed) {
-      const gg = gunAt(car, h.seat),
-        rel = wrapPi(gg.yaw - car.yaw - TURRETS[gunKey(h.seat)].center);
-      setText(u, 'camtag', u.camtag, `● REC  ${h.seat === 1 ? 'HOOD' : 'TRUNK'} CAM`);
-      setText(
-        u,
-        'camdata',
-        u.camdata,
-        `PAN ${rel >= 0 ? '+' : ''}${Math.round(rel * 57.3)}° · TILT ${Math.round(gg.pitch * 57.3)}°${gg.zoom > 0.5 ? ' · ZOOM 2×' : ''}`,
-      );
-    }
-    const g = isGunSeat(h.seat) ? gunAt(car, h.seat) : h.seat === 0 ? gunAt(car, 1) : null;
+    const g = car.gun;
     setText(u, 'role', u.role, dead ? 'WRECKED' : requireValue(SEATS[h.seat]).role);
     setText(u, 'car', u.carname, `CAR #${car.num} · CHASSIS`);
     setText(u, 'hp', u.hpnum, `${Math.ceil(car.hp)}`);
@@ -311,15 +277,11 @@ export function updateHud(dt: number) {
       meter = -1;
     if (dead) {
       /* nothing */
-    } else if (h.seat === 0) {
-      big = g?.jam
-        ? 'JAMMED'
-        : g?.overheat
-          ? 'HOT!'
-          : `${Math.round(Math.hypot(car.vel.x, car.vel.z) * 3.6)}`;
-      small = g?.jam
+    } else {
+      big = g.jam ? 'JAMMED' : g.overheat ? 'HOT!' : `${Math.round(Math.hypot(car.vel.x, car.vel.z) * 3.6)}`;
+      small = g.jam
         ? 'GUN JAMMED'
-        : g?.overheat
+        : g.overheat
           ? 'GUN COOLING'
           : car.boosting
             ? 'NITRO!'
@@ -327,10 +289,6 @@ export function updateHud(dt: number) {
               ? 'NO POWER'
               : 'KM/H · FRONT GUN';
       meter = car.boostFuel;
-    } else if (g) {
-      big = g.jam ? 'JAMMED' : g.overheat ? 'HOT!' : h.seat === 1 ? 'HOOD GUN' : 'TRUNK GUN';
-      small = g.jam ? 'CLEAR IT!' : g.overheat ? 'OVERHEATED' : g.heat > 0.75 ? 'TOO HOT · EASE OFF' : 'HEAT';
-      meter = 1 - g.heat;
     }
     setText(u, 'big', u.big, big);
     setText(u, 'small', u.small, small);

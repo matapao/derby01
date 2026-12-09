@@ -645,8 +645,7 @@ export function detachPart(car: Car, name: string, boost = 1) {
   const m = car.parts[name];
   if (!m || !m.parent) return;
   // Markers keep their body-space mount when their cosmetic supporting panel flies away.
-  const turret = name === 'car_hood' ? car.turrets['hood'] : name === 'trunk' ? car.turrets['trunk'] : null;
-  if (turret?.base.parent === m) car.body.attach(turret.base);
+  if (name === 'car_hood' && car.turret.base.parent === m) car.body.attach(car.turret.base);
   m.updateWorldMatrix(true, false);
   const pos = new THREE.Vector3(),
     quat = new THREE.Quaternion();

@@ -84,20 +84,11 @@ export function wreckFx(
 }
 
 /**
- * A gun fired a ball from the muzzle at (mx, my, mz) with velocity (vx, vy, vz): the puff and the
+ * The hood gun fired a ball from the muzzle at (mx, my, mz) with velocity (vx, vy, vz): the puff and the
  * sound everywhere, and on the other screens a ball to watch fly (the host's game has the real one).
  */
-export function shotFx(
-  car: Car,
-  seat: number,
-  mx: number,
-  my: number,
-  mz: number,
-  vx: number,
-  vy: number,
-  vz: number,
-) {
-  if (share(FX.shot, shotFx, [car, seat, mx, my, mz, vx, vy, vz])) return;
+export function shotFx(car: Car, mx: number, my: number, mz: number, vx: number, vy: number, vz: number) {
+  if (share(FX.shot, shotFx, [car, mx, my, mz, vx, vy, vz])) return;
   const sp = Math.hypot(vx, vy, vz) || 1;
   SMOKE.emit({
     x: mx,

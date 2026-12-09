@@ -1,7 +1,6 @@
 import type { Car, CarAssembly } from '../../src/car-types.ts';
 import type { DerbyDebug } from '../../src/flow.ts';
 import { FX, defineEffect, share } from '../../src/net/effects.ts';
-import { gunAt } from '../../src/gameplay/guns.ts';
 import { placeDrop } from '../../src/drops.ts';
 import { SFX } from '../../src/audio.ts';
 import { requireFields } from '../../src/required-fields.ts';
@@ -24,7 +23,7 @@ export function browserContracts(car: Car, assembly: CarAssembly, debug: DerbyDe
   // @ts-expect-error positional audio accepts a position, not a string
   SFX.gun('boom');
   // @ts-expect-error the gun contract cannot silently lose its numeric heat
-  gunAt(car, 1).heat = 'hot';
+  car.gun.heat = 'hot';
   // @ts-expect-error debug state exposes actual game contracts
   debug.G.cars = 'cars';
   // @ts-expect-error shared wire ids fix the argument tuple

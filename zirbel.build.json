@@ -61,7 +61,7 @@
       "id": "car",
       "file": "data/car.json",
       "schema": "data/car.schema.json",
-      "about": "What every car has: health and weight, how far the turrets swing, the roof radar, the rubber bumpers and the lights.",
+      "about": "What every car has: health and weight, the driver's seat, how far the hood turret swings, the roof radar, the rubber bumpers and the lights.",
       "how": ["Longer rounds: raise hp (at most 100) or the bumpers' hp."]
     },
     {
@@ -217,7 +217,7 @@
     },
     {
       "path": "src/car.ts",
-      "about": "The game state (G), building a car (turrets, bumpers, crew, number plates) and drawing it.",
+      "about": "The game state (G), building a car (the hood turret, bumpers, the driver, number plates) and drawing it.",
       "editable": true
     },
     {
@@ -257,7 +257,7 @@
       "path": "src/score.ts",
       "about": "Points, awards and burns.",
       "editable": true,
-      "hooks": ["award(car, points, label) gives a car's team points and pops them up for its crew."]
+      "hooks": ["award(car, points, label) gives a car's team points and pops them up for its driver."]
     },
     {
       "path": "src/drops.ts",

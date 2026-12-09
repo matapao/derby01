@@ -1,9 +1,7 @@
 import { requireValue } from './required-fields.ts';
-import { gunAt } from './gameplay/guns.ts';
 import * as THREE from 'three';
 import { G } from './state.ts';
 import type { CarSetup } from './setup.ts';
-import { boxGeo } from './mesh-geometry.ts';
 import { buildCarInterior, buildCrewGeometry } from './car-interior.ts';
 import { createCarPanelMotion } from './car-panel-motion.ts';
 import { createBodyworkState } from './gameplay/body-damage.ts';
@@ -11,7 +9,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   CARDIM,
   DETACHABLE,
-  GUN_SEATS,
   MAX_HP,
   SEAT_INSIDE,
   SHARED,
@@ -273,7 +270,6 @@ function newGunState(): GunState {
     jam: false,
     recoil: 0,
     firing: false,
-    zoom: 0,
     aimPoint: new THREE.Vector3(),
   };
 }
@@ -303,8 +299,9 @@ export function createCar(idx: number, cfg: CarSetup): Car {
     alive: true,
     lastHitBy: null,
     lastHitTime: -99,
-    occ: [null, null, null],
-    gun: [null, newGunState(), newGunState(), null],
+    occ: [null],
+    rider: null,
+    gun: newGunState(),
     lean: { p: 0, r: 0, vp: 0, vr: 0 },
     slope: { p: 0, r: 0 },
     prevVF: 0,
@@ -414,15 +411,12 @@ export function createCar(idx: number, cfg: CarSetup): Car {
   car.panelMotion = createCarPanelMotion(car.parts, D.damage.bodywork);
 
   // Reinforced chassis mounts keep marker aim steady while the surrounding lids flap.
-  car.turrets = {};
-  for (const key of ['hood', 'trunk'] as const) {
-    const rig = buildSmallTurret(car.ballMat);
-    const mount = TURRETS[key].pos;
-    rig.base.position.set(mount[0], mount[1], mount[2]);
-    rig.yaw.rotation.y = TURRETS[key].center;
-    if (key === 'hood') body.add(rig.base);
-    car.turrets[key] = rig;
-  }
+  const turret = buildSmallTurret(car.ballMat),
+    mount = TURRETS.hood.pos;
+  turret.base.position.set(mount[0], mount[1], mount[2]);
+  turret.yaw.rotation.y = TURRETS.hood.center;
+  body.add(turret.base);
+  car.turret = turret;
 
   // rubber bumpers, each made of a few pieces
   car.bumpers = {};
@@ -436,7 +430,6 @@ export function createCar(idx: number, cfg: CarSetup): Car {
 
   car.zoneDmg = { front: 0, rear: 0, lf: 0, rf: 0, lr: 0, rr: 0 };
 
-  car.riders = [null, null, null];
   requireFields(car, ['body', 'paint', 'rubberMat', 'trimMat', 'glassMat', 'ballMat']);
   Object.assign(car, initCarPaint(car));
   car.radar = buildRadar(car);
@@ -644,45 +637,31 @@ export function dentCar(
   }
 }
 
-// camera goggles: a dark box over the eyes with a strap, lit from inside by the feed
-const GOGGLES_GEO = mergeGeometries([
-  boxGeo(0.25, 0.1, 0.1, 0, 0.03, 0.15),
-  boxGeo(0.33, 0.035, 0.27, 0, 0.04, 0.01),
-]);
-const GOGGLES_MAT = new THREE.MeshStandardMaterial({
-  color: 0x15171c,
-  emissive: 0x3ad7ff,
-  emissiveIntensity: 0.35,
-  roughness: 0.4,
-});
-
 // What each player on this screen sees is sorted with layers: 0 = the world, 9+i = what local player i
 // doesn't see (their own body), 17+c = car c's tag (its own crew doesn't see it, see addPlayerTag).
 function setLayer(obj: THREE.Object3D, layer: number) {
   obj.traverse((o) => o.layers.set(layer));
 }
 
+/** The driver in the seat, or nobody once the car is wrecked. */
 export function refreshOccupantVisuals(car: Car) {
-  for (let s = 0; s < car.riders.length; s++) {
-    const occ = s === 0 ? car.occ[0] : null;
-    let r = car.riders[s];
-    if (!occ || !car.alive) {
-      if (r) {
-        car.body.remove(r);
-        car.riders[s] = null;
-      }
-      continue;
+  const occ = car.occ[0];
+  let r = car.rider;
+  if (!occ || !car.alive) {
+    if (r) {
+      car.body.remove(r);
+      car.rider = null;
     }
-    if (!r) {
-      r = car.riders[s] = new THREE.Mesh(buildCrewGeometry(), car.crewMat);
-      const p = requireValue(SEAT_INSIDE[s]);
-      r.position.set(p[0], p[1] - 0.04, p[2]);
-      if (s === 1 || s === 2) r.add(new THREE.Mesh(GOGGLES_GEO, GOGGLES_MAT)); // the gunners watch their turret cameras
-      car.body.add(r);
-    }
-    // this screen's players don't see their own body; everyone else's is plain to see
-    setLayer(r, occ.kind === 'human' && !occ.h.remote ? 9 + occ.h.id : 0);
+    return;
   }
+  if (!r) {
+    r = car.rider = new THREE.Mesh(buildCrewGeometry(), car.crewMat);
+    const p = requireValue(SEAT_INSIDE[0]);
+    r.position.set(p[0], p[1] - 0.04, p[2]);
+    car.body.add(r);
+  }
+  // this screen's players don't see their own body; everyone else's is plain to see
+  setLayer(r, occ.kind === 'human' && !occ.h.remote ? 9 + occ.h.id : 0);
 }
 
 // One floating tag per car naming the people in it ("P1 P2"). It lives on layer 17 + car index,
@@ -799,12 +778,9 @@ export function syncCarVisual(car: Car, dt: number) {
     w.steer.rotation.y = w.front ? -car.steer + (bent ? Math.sin(G.time * 11 + i) * 0.08 : 0) : 0;
   });
   if (car.steeringPivot) car.steeringPivot.quaternion.setFromAxisAngle(STEER_AXIS, car.steer * 3.2);
-  for (const s of GUN_SEATS) {
-    const g = gunAt(car, s),
-      rig = requireValue(car.turrets[s === 1 ? 'hood' : 'trunk']);
-    rig.yaw.rotation.y = wrapPi(g.yaw - car.yaw);
-    rig.pitch.rotation.x = -g.pitch + g.recoil * 0.03;
-  }
+  const g = car.gun;
+  car.turret.yaw.rotation.y = wrapPi(g.yaw - car.yaw);
+  car.turret.pitch.rotation.x = -g.pitch + g.recoil * 0.03;
 }
 const STEER_AXIS = new THREE.Vector3(0, 0.423, -0.906).normalize();
 

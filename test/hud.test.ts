@@ -25,7 +25,7 @@ test('HUD construction binds canvas contexts and gives each player a separate ca
   assert.equal(second.last.hp, undefined);
 });
 test('HUD markup mistakes fail at construction with the missing selector', () => {
-  for (const selector of ['.vp-paint', '.vp-map', '.role', '.vp-pts', '.vp-feed', '.camdata']) {
+  for (const selector of ['.vp-paint', '.vp-map', '.role', '.vp-pts', '.vp-feed', '.vp-burn']) {
     assert.throws(() => bindHumanHud(root(selector)), /HUD is missing/);
   }
 });

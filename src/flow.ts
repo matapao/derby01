@@ -9,7 +9,6 @@ import {
   currentCompetitionSummary,
 } from './competition.ts';
 import { deviceInfo } from './gameplay/devices.ts';
-import { gunAt } from './gameplay/guns.ts';
 import type { Car } from './car-types.ts';
 import type { LocalHuman, RemoteHuman } from './human-types.ts';
 import { participantState } from './gameplay/participants.ts';
@@ -19,7 +18,6 @@ import {
   $,
   CARDIM,
   DEVICES,
-  GUN_SEATS,
   STEP,
   TEAMS,
   _v1,
@@ -123,13 +121,10 @@ const SETUP_KEY = 'derby01.setup.v1';
 const B = 'bot';
 const MIN_CARS = 2,
   MAX_CARS = TEAMS.length; // one car per team colour
-// seats: [driver, hood gunner, trunk gunner]. One person per car (the driver also controls the turrets).
-const SEAT_NAMES = ['Driver', 'Hood gun', 'Trunk gun'];
-const SEAT_ORDER = [0]; // one person per car on the setup screen
 const newMapSeed = () => 1 + Math.floor(Math.random() * 99999);
 const isMapSeed = (n: unknown): n is number =>
   Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 99999;
-const newCar = (i: number, seats: string[] = [B, B, B]): CarSetup => ({
+const newCar = (i: number, seats: string[] = [B]): CarSetup => ({
   team: i,
   kit: requireValue(DEFAULT_KITS[i % DEFAULT_KITS.length]),
   seats,
@@ -138,7 +133,7 @@ function defaultSetup(): Setup {
   return {
     botSkill: 1,
     mapSeed: newMapSeed(),
-    cars: Array.from({ length: 4 }, (_, i) => newCar(i, i === 0 ? ['kbm', B, B] : undefined)),
+    cars: Array.from({ length: 4 }, (_, i) => newCar(i, i === 0 ? ['kbm'] : undefined)),
   };
 }
 function loadSetup(): Setup | null {
@@ -231,14 +226,12 @@ function freeDevices(own = ''): string[] {
   );
 }
 // A player sits down; whoever sat there takes the car they left (a bot stays a bot).
-function sit(slot: string, ci: number, _si = 0) {
+function sit(slot: string, ci: number) {
   const from = seatOf(slot),
     car = requireValue(setup.cars[ci]),
     there = requireValue(car.seats[0]);
   if (from) requireValue(setup.cars[from[0]]).seats[from[1]] = B;
   car.seats[0] = slot;
-  car.seats[1] = B;
-  car.seats[2] = B;
   if (from && from[0] !== ci && isHumanSlot(there) && there !== slot) {
     requireValue(setup.cars[from[0]]).seats[0] = there;
   }
@@ -246,7 +239,7 @@ function sit(slot: string, ci: number, _si = 0) {
 // To another car: take its seat, or swap cars with whoever sits there.
 function toCar(slot: string, ci: number) {
   const from = seatOf(slot);
-  if (!from || from[0] !== ci) sit(slot, ci, 0);
+  if (!from || from[0] !== ci) sit(slot, ci);
 }
 // Each car is one person only: a new player takes the first car without a human player.
 function addPlayer(slot: string): boolean {
@@ -293,6 +286,11 @@ function padJoin() {
 }
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+// who drives a car in the cars list: a player, or the CPU
+function driverCell(slot: string): string {
+  const h = isHumanSlot(slot);
+  return `<div class="crew-seat${h ? ' human' : ''}"><span>Driver</span>${h ? esc(seatedName(slot)) : 'CPU'}</div>`;
+}
 function playerCard(slot: string): HTMLElement {
   const seat = seatOf(slot);
   if (!seat) throw new Error('Player has no setup seat');
@@ -368,11 +366,7 @@ export function renderSetup() {
           .map(([k, n]) => `<option value="${k}"${k === c.kit ? ' selected' : ''}>${n}</option>`)
           .join('')}</select>
       </div>
-      <div class="crew">${SEAT_ORDER.map((s) => {
-        const t = c.seats[s],
-          h = isHumanSlot(t);
-        return `<div class="crew-seat${h ? ' human' : ''}"><span>${SEAT_NAMES[s]}</span>${h ? esc(seatedName(t)) : 'CPU'}</div>`;
-      }).join('')}</div>`;
+      <div class="crew">${driverCell(requireValue(c.seats[0]))}</div>`;
     $('select.kit', row).addEventListener('change', (e) => {
       if (e.target instanceof HTMLSelectElement && isKit(e.target.value)) {
         c.kit = e.target.value;
@@ -510,10 +504,8 @@ function placeCars(cfgCars: CarSetup[]) {
       s = requireValue(slots[k]);
     car.pos.set(s.x, 0, s.z);
     car.yaw = s.yaw;
-    for (const seat of GUN_SEATS) {
-      gunAt(car, seat).yaw = defaultGunYaw(car, seat);
-      gunAt(car, seat).pitch = 0.02;
-    }
+    car.gun.yaw = defaultGunYaw(car);
+    car.gun.pitch = 0.02;
   });
   return cars;
 }
@@ -603,21 +595,20 @@ export function startRound() {
   G.cars = placeCars(G.cfg.cars);
   let hid = 0;
   for (const car of G.cars) {
-    car.cfg.seats.forEach((slot, s) => {
-      const peer = peerOfSlot(slot);
-      if (peer) {
-        // a player on another screen, if they're still here
-        if (peerSeats().includes(peer)) {
-          const h = makeRemote(peer, car, s);
-          G.remotes.push(h);
-          car.occ[s] = { kind: 'human', h };
-        } else car.occ[s] = makeBot(car, s);
-      } else if (isHumanSlot(slot)) {
-        const h = makeHuman(hid++, slot, car, s);
-        G.humans.push(h);
-        car.occ[s] = { kind: 'human', h };
-      } else if (slot === B) car.occ[s] = makeBot(car, s);
-    });
+    const slot = requireValue(car.cfg.seats[0]),
+      peer = peerOfSlot(slot);
+    if (peer) {
+      // a player on another screen, if they're still here
+      if (peerSeats().includes(peer)) {
+        const h = makeRemote(peer, car, 0);
+        G.remotes.push(h);
+        car.occ[0] = { kind: 'human', h };
+      } else car.occ[0] = makeBot(car, 0);
+    } else if (isHumanSlot(slot)) {
+      const h = makeHuman(hid++, slot, car, 0);
+      G.humans.push(h);
+      car.occ[0] = { kind: 'human', h };
+    } else if (slot === B) car.occ[0] = makeBot(car, 0);
   }
   nameLocalPlayers();
   for (const car of G.cars) {
@@ -738,13 +729,7 @@ function previewSetup() {
   clearArena();
   G.cars = placeCars(setup.cars);
   for (const car of G.cars) {
-    car.cfg.seats.forEach((_slot, s) => {
-      car.occ[s] = makeBot(car, s);
-    });
-    for (const s of GUN_SEATS) {
-      gunAt(car, s).yaw = defaultGunYaw(car, s);
-      gunAt(car, s).pitch = 0.02;
-    }
+    car.occ[0] = makeBot(car, 0);
     refreshOccupantVisuals(car);
     syncCarVisual(car, 1);
   }
@@ -867,7 +852,7 @@ function tick(dt: number, draw = true) {
     for (const h of G.remotes) driveRemote(h, dt);
     for (const car of G.cars) {
       const driver = car.occ[0];
-      if (driver?.kind === 'bot' && driver.bot) botDrive(driver.bot, dt); // the seats behind are nobody's
+      if (driver?.kind === 'bot' && driver.bot) botDrive(driver.bot, dt);
       updateAutoGun(car, dt); // every driver's gun fires by itself
       updateSystems(car, dt, (target, amount) => damageCar(target, amount, null, 'fire'));
       if (G.state === 'countdown') Object.assign(car.ctrl, { throttle: 0, handbrake: true, boost: false });
@@ -875,10 +860,7 @@ function tick(dt: number, draw = true) {
     acc = Math.min(acc + dt, 0.1);
     while (acc >= STEP) {
       physicsStep(STEP);
-      for (const car of G.cars) {
-        gunAt(car, 2).firing = false;
-        updateGun(car, 1, STEP);
-      }
+      for (const car of G.cars) updateGun(car, STEP);
       updateBullets(STEP);
       acc -= STEP;
     }

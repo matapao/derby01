@@ -4,11 +4,10 @@ export interface Viewport {
   w: number;
   h: number;
 }
-export type HudTextKey = 'camtag' | 'camdata' | 'role' | 'car' | 'hp' | 'big' | 'small' | 'burn' | 'hint';
+export type HudTextKey = 'role' | 'car' | 'hp' | 'big' | 'small' | 'burn' | 'hint';
 interface HudCache extends Partial<Record<HudTextKey | 'chips' | 'msg', string>> {
   paintOn?: boolean;
   team?: number;
-  camFeed?: boolean;
   burnOn?: boolean;
 }
 export interface HumanHud {
@@ -36,7 +35,5 @@ export interface HumanHud {
   paintCtx: CanvasRenderingContext2D;
   burn: HTMLElement;
   pts: HTMLElement;
-  camtag: HTMLElement;
-  camdata: HTMLElement;
   last: HudCache;
 }

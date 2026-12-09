@@ -82,7 +82,7 @@ test('competition adapter preserves shot identity, retains the last round and ke
     beginCompetition();
     G.state = 'playing';
     const projectile = {};
-    recordCompetitionShot(car, 0, projectile);
+    recordCompetitionShot(car, projectile);
     car.occ[0] = null;
     recordCompetitionHit(projectile);
     recordCompetitionHit(projectile);
@@ -108,7 +108,7 @@ test('competition adapter preserves shot identity, retains the last round and ke
     assert.equal(currentCompetitionSummary(), summary, 'the completed report survives the next round');
     setRole('replica');
     G.state = 'playing';
-    recordCompetitionShot(car, 0, {});
+    recordCompetitionShot(car, {});
     acceptCompetitionSummary({ ...summary, round: 99 });
     assert.equal(currentCompetitionSummary(), summary, 'future reports are rejected');
     const received = {

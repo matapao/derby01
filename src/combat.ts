@@ -1,5 +1,4 @@
 import { requireValue } from './required-fields.ts';
-import { gunAt, gunKey } from './gameplay/guns.ts';
 import { jamGun } from './gun-state.ts';
 import type { Projectile } from './gameplay/model.ts';
 import type { Occupant } from './car-types.ts';
@@ -180,12 +179,12 @@ export function raycast(o: THREE.Vector3, d: THREE.Vector3, maxT: number, ignore
 // =====================================================================
 //  Paintball markers
 // =====================================================================
-export const _dir = new THREE.Vector3(),
+const _dir = new THREE.Vector3(),
   _muz = new THREE.Vector3();
 
-export function gunMuzzle(car: Car, s: number, out: THREE.Vector3) {
-  const g = gunAt(car, s),
-    m = TURRETS[gunKey(s)].pos;
+export function gunMuzzle(car: Car, out: THREE.Vector3) {
+  const g = car.gun,
+    m = TURRETS.hood.pos;
   carToWorld(car, m[0], m[1] + 0.17, m[2], out);
   return out.addScaledVector(aimDir(g.yaw, g.pitch + (g.loft || 0), _dir), 0.66);
 }
@@ -205,19 +204,19 @@ function loftAngle(from: THREE.Vector3, to: THREE.Vector3) {
   return clamp(want - Math.atan2(dy, d), 0, 0.6);
 }
 
-export function updateGun(car: Car, s: number, dt: number) {
-  const g = gunAt(car, s);
+export function updateGun(car: Car, dt: number) {
+  const g = car.gun;
   g.cd = Math.max(g.cd - dt, -0.02);
   g.recoil = Math.max(0, g.recoil - dt * 9);
   // the barrel only really cools while the gun isn't firing
   g.heat = Math.max(0, g.heat - GUN.cool * (g.firing && !g.overheat && !g.jam ? GUN.coolFiring : 1) * dt);
   if (g.overheat && g.heat < GUN.recover) g.overheat = false;
-  const muzzle = gunMuzzle(car, s, _muz);
+  const muzzle = gunMuzzle(car, _muz);
   g.jam = false;
   g.loft = damp(g.loft || 0, loftAngle(muzzle, g.aimPoint), 12, dt);
   // the hood gun is the driver's: it fires by itself (autogun.ts), and its balls are theirs
-  const by = s === 1 ? 0 : s;
-  if (!g.firing || !car.alive || !car.occ[by] || G.state !== 'playing' || g.cd > 0 || g.overheat) return;
+  const driver = car.occ[0];
+  if (!g.firing || !car.alive || !driver || G.state !== 'playing' || g.cd > 0 || g.overheat) return;
   g.cd += 1 / GUN.rate;
   // straight at the aim point, then lofted so the arc comes down on it
   const dir = _v3.copy(g.aimPoint).sub(muzzle);
@@ -227,22 +226,22 @@ export function updateGun(car: Car, s: number, dt: number) {
     up = Math.atan2(dir.y, flat) + loftAngle(muzzle, g.aimPoint);
   const cosU = Math.cos(up);
   dir.set((dir.x / flat) * cosU, Math.sin(up), (dir.z / flat) * cosU);
-  const spread = GUN.spread * (g.zoom > 0.5 ? GUN.zoomSpread : 1) * (1 + g.heat * GUN.hotSpray); // a hot barrel sprays
+  const spread = GUN.spread * (1 + g.heat * GUN.hotSpray); // a hot barrel sprays
   dir.x += rand(-spread, spread);
   dir.y += rand(-spread, spread) * 0.7;
   dir.z += rand(-spread, spread);
   dir.normalize();
-  const ball = spawnBall(car, muzzle, dir, car.occ[by] ?? null);
-  recordCompetitionShot(car, by, ball);
+  const ball = spawnBall(car, muzzle, dir, driver);
+  recordCompetitionShot(car, ball);
   g.heat += GUN.heat;
   if (g.heat >= 1) {
     g.heat = 1;
     g.overheat = true;
-    if (Math.random() < GUN.jamOnOverheat) jamGun(car, s);
-  } else if (g.heat > GUN.hot && Math.random() < GUN.jamWhenHot) jamGun(car, s);
+    if (Math.random() < GUN.jamOnOverheat) jamGun(car);
+  } else if (g.heat > GUN.hot && Math.random() < GUN.jamWhenHot) jamGun(car);
   g.recoil = 1;
   // a puff of air from the muzzle instead of a flash, and the ball for the other screens to watch
-  shotFx(car, s, ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z);
+  shotFx(car, ball.p.x, ball.p.y, ball.p.z, ball.v.x, ball.v.y, ball.v.z);
 }
 
 function spawnBall(

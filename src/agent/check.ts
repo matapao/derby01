@@ -110,14 +110,13 @@ export default function check(data: Record<string, unknown>): Report {
     obj(car['lights'])['out'],
     'the lights go out before they flicker',
   );
-  for (const t of ['hood', 'trunk'])
-    order(
-      'car',
-      `/turrets/${t}/pitchMin`,
-      obj(obj(car['turrets'])[t])['pitchMin'],
-      obj(obj(car['turrets'])[t])['pitchMax'],
-      'the turret tilts down further than up',
-    );
+  order(
+    'car',
+    '/turrets/hood/pitchMin',
+    obj(obj(car['turrets'])['hood'])['pitchMin'],
+    obj(obj(car['turrets'])['hood'])['pitchMax'],
+    'the turret tilts down further than up',
+  );
   const gen = obj(data['generator']);
   const ranges: [string, unknown][] = [
     ['/blocks/w', obj(gen['blocks'])['w']],

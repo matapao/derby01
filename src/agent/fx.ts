@@ -16,7 +16,7 @@ const DROPS = ['fuel', 'tyre', 'bumper', 'glass'] as const;
 export type Effect =
   | { fx: 'crash'; a: number | null; b: number | null; strength: number }
   | { fx: 'wreck'; car: number; by: number | null; cause: string | null; x: number; z: number }
-  | { fx: 'shot'; car: number; seat: number }
+  | { fx: 'shot'; car: number }
   | { fx: 'hitMark'; car: number; seat: number }
   | { fx: 'award'; car: number; points: number; label: string }
   | { fx: 'feedRadar'; by: number; car: number; points: number }
@@ -137,13 +137,13 @@ const READ: Record<number, (r: Reader) => Effect | undefined> = {
     return { fx: 'wreck', car: c, by, cause: k === NONE ? null : (CAUSES[k] ?? null), x, z };
   },
   13: (r) => {
-    const c = r.u8(),
-      seat = r.u8();
+    const c = r.u8();
+    r.u8(); // the gun's old seat number: reserved
     world(r);
     r.q16(-150, 150);
     r.q16(-150, 150);
     r.q16(-150, 150);
-    return { fx: 'shot', car: c, seat };
+    return { fx: 'shot', car: c };
   },
   14: (r) => ({ fx: 'hitMark', car: r.u8(), seat: r.u8() }),
   15: (r) => {

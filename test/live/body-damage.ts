@@ -58,7 +58,7 @@ async function picture(page: Page, car: number, path: string): Promise<void> {
     const position = new T.Vector3(4.5, 2.7, 4.2).applyAxisAngle(new T.Vector3(0, 1, 0), c.yaw).add(c.pos);
     const look = c.pos.clone().add(new T.Vector3(0, 0.8, 0.3));
     const riders = [];
-    for (const rider of c.riders) if (rider) rider.traverse(object => {
+    if (c.rider) c.rider.traverse(object => {
       riders.push([object, object.layers.mask]); object.layers.enable(0);
     });
     window.bodyProof = { humans: derby.G.humans, camera: derby.debugCam, riders };
@@ -88,7 +88,7 @@ const inventory = (car: number) => `(() => {
     attached: c.wheels.map(w => w.attached), wheelOff: c.sys.wheelOff, bodywork: c.bodywork,
     interior: !!interior && interior.parent === c.body && interior.children.length === 3,
     triangles: interior ? interior.children.reduce((n,m) => n + (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3, 0) : 0,
-    anchored: c.turrets.hood.base.parent === c.body };
+    anchored: c.turret.base.parent === c.body };
 })()`;
 interface Inventory {
   alive: boolean;
@@ -219,11 +219,11 @@ try {
   const anchoredDistance = await A.evaluate<number>(`(() => {
     const c = derby.G.cars[${car}], T = derby.THREE;
     c.body.updateWorldMatrix(true, true);
-    const position = c.turrets.hood.base.getWorldPosition(new T.Vector3());
+    const position = c.turret.base.getWorldPosition(new T.Vector3());
     derby.hitCar(c,20,null,'lf','crash',{x:.95,y:.5,z:.5},8);
     derby.hitCar(c,20,null,'front','crash',{x:0,y:.5,z:2},8);
     c.body.updateWorldMatrix(true, true);
-    const distance = position.distanceTo(c.turrets.hood.base.getWorldPosition(new T.Vector3()));
+    const distance = position.distanceTo(c.turret.base.getWorldPosition(new T.Vector3()));
     c.sys.tireHp[0]=40;
     derby.hitCar(c,10,null,'lf','crash',{x:.71,y:.5,z:1.281},9);
     return distance;

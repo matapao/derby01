@@ -297,9 +297,10 @@ defineEffect(FX.wreck, wreckFx, {
   },
 });
 defineEffect(FX.shot, shotFx, {
-  write(w, [c, seat, mx, my, mz, vx, vy, vz]) {
+  // the byte after the car once said which seat's gun fired: always the hood gun's (1) now, kept for the wire format
+  write(w, [c, mx, my, mz, vx, vy, vz]) {
     wCar(w, c);
-    w.u8(seat);
+    w.u8(1);
     wWorld(w, mx, my, mz);
     w.q16(vx, -150, 150).q16(vy, -150, 150).q16(vz, -150, 150);
   },
@@ -310,7 +311,7 @@ defineEffect(FX.shot, shotFx, {
       vx = r.q16(-150, 150),
       vy = r.q16(-150, 150),
       vz = r.q16(-150, 150);
-    return c !== undefined && (seat === 1 || seat === 2) ? [c, seat, m.x, m.y, m.z, vx, vy, vz] : null;
+    return c !== undefined && (seat === 1 || seat === 2) ? [c, m.x, m.y, m.z, vx, vy, vz] : null;
   },
 });
 defineEffect(FX.hitMark, hitMarkFx, {

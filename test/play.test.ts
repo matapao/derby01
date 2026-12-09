@@ -7,7 +7,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Reader, Writer } from '../vendor/spaces-net/net.js';
 import { MSG, PROTOCOL } from '../src/net/protocol.ts';
-import { readControls } from '../src/net/snapshot.ts';
+import {
+  NO_CONTROLS,
+  readControls,
+  readSnapshot,
+  writeControls,
+  writeSnapshot,
+} from '../src/net/snapshot.ts';
 import { readEffects } from '../src/agent/fx.ts';
 import adapter, { PlaySession, type Blocks } from '../src/agent/play.ts';
 
@@ -73,6 +79,12 @@ class FakeNet {
   }
 }
 
+/**
+ * The recording comes from a host that still had gun seats: after this time it moved the agent out of the driver's seat
+ * into one of those, which a car no longer has (the crew's first entry is the driver; the rest are ignored).
+ */
+const DRIVING = 6800;
+
 /** Plays the recording into a session: each snapshot's own time becomes the clock. */
 function replay(net: FakeNet, upTo = Infinity): void {
   for (const m of FIX.messages) {
@@ -113,6 +125,33 @@ test('the recording has a whole round in it', () => {
     assert.ok(types.has(t), `message ${t}`);
 });
 
+test("the wire keeps its reserved slots: a real host's snapshots read and write back the same size", () => {
+  let snaps = 0;
+  for (const m of FIX.messages) {
+    if (m.type !== MSG.snap) continue;
+    const b = bytes(m.b64),
+      read = readSnapshot(new Reader().set(b, 0, b.length));
+    assert.ok(read, 'a recorded snapshot reads');
+    const again = writeSnapshot(new Writer(256), read).view().slice();
+    assert.equal(again.length, b.length, 'the same layout: the hood gun, then the reserved gun slot');
+    const back = readSnapshot(new Reader().set(again, 0, again.length))!;
+    for (const [i, c] of back.cars.entries()) {
+      assert.ok(Math.abs(c.gun.heat - read.cars[i]!.gun.heat) < 0.01);
+      assert.equal(c.gun.firing, read.cars[i]!.gun.firing);
+    }
+    snaps++;
+  }
+  assert.ok(snaps > 0);
+  // a player's controls: the driving, then the flags' reserved bits and five reserved 16-bit fields, all zero
+  const w = writeControls(new Writer(64), [[0, { ...NO_CONTROLS, throttle: 1, handbrake: true }]]),
+    b = w.view().slice();
+  assert.equal(b.length, 1 + 1 + 2 + 1 + 10);
+  assert.equal(b[4], 1, 'only the handbrake bit is set');
+  assert.deepEqual([...b.slice(5)], new Array(10).fill(0));
+  const list = readControls(new Reader().set(b, 0, b.length))!;
+  assert.deepEqual(list, [[0, { throttle: 1, steer: 0, handbrake: true, boost: false }]]);
+});
+
 test('every effect batch the host sent reads to its last byte', () => {
   let batches = 0,
     effects = 0;
@@ -131,14 +170,14 @@ test('every effect batch the host sent reads to its last byte', () => {
   assert.ok(batches > 0 && effects > 0, `${batches} batches, ${effects} effects worth keeping`);
 });
 
-test('it sees its seat, every car, the score and its own car', () => {
+test('it sees its car, every car, the score and its own car', () => {
   const net = new FakeNet(),
     s = session(net);
-  replay(net);
+  replay(net, DRIVING);
   const o = s.observe() as any;
   assert.ok(['countdown', 'playing', 'over'].includes(o.state), o.state);
   assert.equal(typeof o.you.car, 'number');
-  assert.ok(['driver', 'hood', 'trunk'].includes(o.you.seat));
+  assert.equal(typeof o.you.team, 'string');
   assert.ok(o.cars.length >= 2 && o.cars.length <= 8);
   for (const c of o.cars) {
     assert.ok(
@@ -150,19 +189,36 @@ test('it sees its seat, every car, the score and its own car', () => {
         c.hp <= 100,
       JSON.stringify(c),
     );
-    assert.equal(c.guns.length, 2);
-    assert.equal(c.crew.length, 3);
+    assert.deepEqual(Object.keys(c.gun).sort(), ['firing', 'heading', 'heat', 'jam']);
+    assert.ok(c.driver === null || typeof c.driver === 'string', JSON.stringify(c.driver));
   }
-  assert.ok(o.cars.filter((c: any) => c.crew.includes('you')).length === 1, 'you sit in one car');
+  assert.deepEqual(
+    o.cars.flatMap((c: any) => (c.driver === 'you' ? [c.car] : [])),
+    [o.you.car],
+    'you drive one car: yours',
+  );
+  assert.equal(typeof o.driver.gun.heat, 'number');
   assert.ok(Object.keys(o.score).length === o.cars.length);
   assert.equal(typeof o.car.fuel, 'number');
   assert.ok(JSON.stringify(o).length < 6000, 'compact');
 });
 
+test("an older host's gun seats are not driving: the crew's first entry is", () => {
+  const net = new FakeNet(),
+    s = session(net);
+  replay(net); // the recording ends with the agent in an old gun seat
+  const o = s.observe() as any;
+  assert.equal(o.you, null);
+  assert.match(o.note, /watching/);
+  assert.equal(o.cars.filter((c: any) => c.driver === 'you').length, 0);
+  assert.equal(o.driver, undefined);
+  assert.match((s.act({ throttle: 1 }) as any).error, /no car to drive yet/);
+});
+
 test('events say what happened, and are given once', () => {
   const net = new FakeNet(),
     s = session(net);
-  replay(net);
+  replay(net, DRIVING);
   const ev = s.takeEvents() as any[];
   assert.ok(ev.some((e) => e.type === 'round'));
   assert.ok(ev.some((e) => e.type === 'seat'));
@@ -172,9 +228,8 @@ test('events say what happened, and are given once', () => {
 test("a driver's action becomes the controls the host reads", () => {
   const net = new FakeNet(),
     s = session(net);
-  replay(net);
-  const seat = (s.observe() as any).you.seat;
-  if (seat !== 'driver') return; // the recording sat it elsewhere
+  replay(net, DRIVING);
+  assert.equal(typeof (s.observe() as any).you.car, 'number');
   assert.deepEqual(s.act({ throttle: 1, steer: -0.5, boost: true }), { ok: true });
   net.sent = [];
   tick(s, 100);
@@ -197,7 +252,7 @@ test("a driver's action becomes the controls the host reads", () => {
 test("actions that don't fit are refused with a reason", () => {
   const net = new FakeNet(),
     s = session(net);
-  replay(net);
+  replay(net, DRIVING);
   assert.match((s.act({ jump: true }) as any).error, /no such field/);
   assert.match((s.act({ throttle: 'fast' }) as any).error, /numbers/);
   assert.match((s.act({ fire: true }) as any).error, /no such field: fire/);
@@ -210,7 +265,7 @@ test("actions that don't fit are refused with a reason", () => {
 test('it never asks the host for a seat or to unjam: the gun fires by itself', () => {
   const net = new FakeNet(),
     s = session(net);
-  replay(net);
+  replay(net, DRIVING);
   net.sent = [];
   s.act({ throttle: 1, steer: 0.3 });
   tick(s, 2000);

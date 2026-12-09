@@ -89,14 +89,16 @@ export interface Car extends VehicleState {
     baseY: number;
     attached: boolean;
   }[];
-  turrets: Record<string, { base: THREE.Group; yaw: THREE.Group; pitch: THREE.Group }>;
+  /** The hood gun's turret. */
+  turret: { base: THREE.Group; yaw: THREE.Group; pitch: THREE.Group };
   bumpers: Record<string, BumperState>;
   zoneDmg: Record<DamageZone, number>;
   bodywork: BodyworkState;
-  riders: (THREE.Mesh | null)[];
+  /** The driver's figure in the seat. */
+  rider: THREE.Mesh | null;
   atlas: Atlas;
   cracks: Atlas;
-  glass: Record<'hood' | 'trunk', WipedGlass> & {
+  glass: {
     shield: WipedGlass & { tex: THREE.CanvasTexture; crack: NonNullable<WipedGlass['crack']> };
   };
   wiperArms: THREE.Mesh[];
@@ -139,11 +141,10 @@ export const CAR_ATTACHMENTS = [
   'deformables',
   'meshFor',
   'wheels',
-  'turrets',
+  'turret',
   'bumpers',
   'zoneDmg',
   'bodywork',
-  'riders',
   'atlas',
   'cracks',
   'glass',

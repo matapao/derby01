@@ -1,8 +1,7 @@
 import { requireValue } from './required-fields.ts';
-import { gunAt } from './gameplay/guns.ts';
 import type { Car } from './car.ts';
 import * as THREE from 'three';
-import { CARDIM, GUN_SEATS } from './core.ts';
+import { CARDIM } from './core.ts';
 import { bumperShare, dropWheel } from './car.ts';
 import { G } from './state.ts';
 import { smokePuff } from './fx.ts';
@@ -83,10 +82,8 @@ export function systemsHit(
     const end = zone === 'front' ? 0 : zone === 'rear' ? 1 : -1;
     if (end >= 0 && Math.random() < P.axleChance) breakAxle(car, end);
   }
-  if (cause === 'crash' && dv > P.gunJamAbove) {
-    const gs = zone === 'front' ? 1 : zone === 'rear' ? 2 : 0;
-    if (gs && Math.random() < P.gunJamChance) jamGun(car, gs);
-  }
+  if (cause === 'crash' && dv > P.gunJamAbove && zone === 'front' && Math.random() < P.gunJamChance)
+    jamGun(car); // a knock on the nose can jam the hood gun
   if (cause === 'gun' && zone === 'rear' && s.leak && Math.random() < P.fireLeakGun) startFire(car, 1);
 }
 
@@ -186,8 +183,7 @@ export function carAlerts(car: Car) {
   if (s.tireHp.some((hp, i) => s.tires[i] && hp < 25)) out.push(['WORN TYRES', 'info']);
   if (!s.axles[0]) out.push(['FRONT AXLE', 'warn']);
   if (!s.axles[1]) out.push(['REAR AXLE', 'warn']);
-  for (const gs of GUN_SEATS)
-    if (gunAt(car, gs).jam) out.push([`${gs === 1 ? 'HOOD' : 'TRUNK'} GUN JAMMED`, 'warn']);
+  if (car.gun.jam) out.push(['HOOD GUN JAMMED', 'warn']);
   const bumpers = bumperShare(car),
     ck = car.glass.shield.crack;
   if (bumpers < 1) out.push([`BUMPERS ${Math.round(bumpers * 100)}%`, bumpers < 0.4 ? 'warn' : 'info']);

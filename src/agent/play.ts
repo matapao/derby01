@@ -22,14 +22,7 @@ import {
   seatLabel,
   type SeatTaker,
 } from '../net/protocol.ts';
-import {
-  NO_CONTROLS,
-  readSnapshot,
-  writeControls,
-  type CarSnap,
-  type Controls,
-  type Snapshot,
-} from '../net/snapshot.ts';
+import { readSnapshot, writeControls, type CarSnap, type Controls, type Snapshot } from '../net/snapshot.ts';
 import { NOTES, readEffects, type Effect } from './fx.ts';
 import { RECIPE, generateLayout, type Recipe } from '../layout.ts';
 import { colliders, expand, type Obstacle } from '../town/colliders.ts';
@@ -47,7 +40,6 @@ import teams from '../../data/teams.json' with { type: 'json' };
 import town from '../../data/town.json' with { type: 'json' };
 
 const LEADER = 255; // the net module's LEADER: whoever runs the game for the space now
-const SEATS = ['driver', 'hood', 'trunk'] as const;
 const RUNNING = new Set(['countdown', 'playing', 'over']);
 const FEELERS: [string, number][] = [
   ['ahead', 0],
@@ -174,15 +166,15 @@ const carView = {
     hp: int('Chassis health.', 0, 100),
     alive: bool('Still in the round.'),
     nitro: num('Nitro left, 0 to 1.', 0, 1),
-    guns: {
-      type: 'array',
+    gun: {
+      type: 'object',
       description:
-        'Hood gun, trunk gun: where each points (compass), its heat (1 = overheated), whether jammed and firing.',
+        'Its hood gun: where it points (compass), its heat (1 = overheated), whether jammed and firing.',
     },
-    crew: {
-      type: 'array',
+    driver: {
+      type: ['string', 'null'],
       description:
-        "Who sits in each seat (driver, hood, trunk): you, another player or agent (by name), the game's CPU (cpu), or nobody.",
+        "Who drives it: you, another player or agent (by name), the game's CPU (cpu), or nobody (null).",
     },
     dist: num('Metres from your car.', 0, 1200),
     bearing: int("Degrees from your car's nose, + to the right.", -180, 180),
@@ -191,7 +183,7 @@ const carView = {
 export const observation = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   title: 'derby01: what an agent sees',
-  description: "Your seat's view of the round right now. Numbers are rounded.",
+  description: 'Your view of the round right now. Numbers are rounded.',
   type: 'object',
   properties: {
     state: {
@@ -205,7 +197,7 @@ export const observation = {
     round: int('Round number in this match.', 0, 1000000),
     you: {
       type: ['object', 'null'],
-      description: 'Your car (its number), your seat (driver) and team, and whether your car is still in.',
+      description: 'Your car (its number), its team, and whether it is still in; null while you have no car.',
     },
     score: { type: 'object', description: 'Points and rounds won, by team.' },
     cars: { type: 'array', items: carView, description: 'Every car.' },
@@ -271,7 +263,8 @@ export class PlaySession {
   private mapSeed = 0;
   private roundNo = 0;
   private cars: { team: number; kit: string }[] = [];
-  private crew: SeatTaker[][] = [];
+  /** Who drives each car. */
+  private drivers: SeatTaker[] = [];
   private snap: Snapshot | null = null;
   private snapAt = 0;
   private readonly details = new Map<number, Detail>();
@@ -280,7 +273,7 @@ export class PlaySession {
   private winner = -1;
   private readonly drops = new Map<number, { type: string; x: number; z: number }>();
   private readonly down = new Set<number>();
-  private mine: { car: number; seat: number } | null = null;
+  private mine: { car: number } | null = null;
   private held: Act = { ...IDLE };
   private holdUntil = 0;
   private roundStart = 0;
@@ -436,20 +429,14 @@ export class PlaySession {
     this.mine = null;
   }
 
+  /** Who drives each car: its row's first entry (older hosts listed their gun seats after it, which are ignored). */
   private setCrew(raw: unknown): void {
     const rows = Array.isArray(raw) ? raw : [];
-    this.crew = this.cars.map((_, ci) =>
-      [0, 1, 2].map((si) => asSeatTaker((Array.isArray(rows[ci]) ? rows[ci] : [])[si])),
-    );
-    let found: { car: number; seat: number } | null = null;
-    for (const [ci, row] of this.crew.entries())
-      for (const [si, t] of row.entries())
-        if (typeof t === 'object' && t.p === this.net.id && t.i === 0) found = { car: ci, seat: si };
+    this.drivers = this.cars.map((_, ci) => asSeatTaker((Array.isArray(rows[ci]) ? rows[ci] : [])[0]));
+    const ci = this.drivers.findIndex((t) => typeof t === 'object' && t.p === this.net.id && t.i === 0);
     const was = this.mine;
-    this.mine = found;
-    if (found && (!was || was.car !== found.car || was.seat !== found.seat)) {
-      this.event({ type: 'seat', car: found.car, seat: SEATS[found.seat] });
-    }
+    this.mine = ci >= 0 ? { car: ci } : null;
+    if (ci >= 0 && was?.car !== ci) this.event({ type: 'seat', car: ci });
   }
 
   private effect(e: Effect): void {
@@ -463,7 +450,7 @@ export class PlaySession {
         this.event({ type: 'wreck', car: e.car, by: e.by, cause: e.cause });
         return;
       case 'hitMark':
-        if (me === e.car && this.mine?.seat === e.seat) this.event({ type: 'hit' });
+        if (me === e.car && e.seat === 0) this.event({ type: 'hit' });
         return;
       case 'award':
         this.event({
@@ -590,19 +577,18 @@ export class PlaySession {
     const mine = this.mine;
     if (!mine || !RUNNING.has(this.state) || this.error) return;
     const me = this.carNow(mine.car);
-    const c: Controls = { ...NO_CONTROLS };
-    if (mine.seat === 0) {
-      c.throttle = this.held.throttle;
-      c.steer = this.held.steer;
-      if (this.held.toward && me) {
-        const p = this.targetPoint(this.held.toward);
-        if (p) {
-          const b = bearing(me.x, me.z, me.yawNow, p[0], p[1]);
-          c.steer = clamp(b / 0.5, -1, 1) * (this.held.throttle < 0 ? -1 : 1);
-        }
+    const c: Controls = {
+      throttle: this.held.throttle,
+      steer: this.held.steer,
+      handbrake: this.held.handbrake,
+      boost: this.held.boost,
+    };
+    if (this.held.toward && me) {
+      const p = this.targetPoint(this.held.toward);
+      if (p) {
+        const b = bearing(me.x, me.z, me.yawNow, p[0], p[1]);
+        c.steer = clamp(b / 0.5, -1, 1) * (this.held.throttle < 0 ? -1 : 1);
       }
-      c.handbrake = this.held.handbrake;
-      c.boost = this.held.boost;
     }
     this.net.stream(LEADER, MSG.ctrl, writeControls(this.net.begin(), [[0, c]]));
   }
@@ -645,7 +631,7 @@ export class PlaySession {
     if (toward === 'bad') return { ok: false, error: 'a target is {"car": n} or {"x": …, "z": …}' };
     // well formed: now, is there a car to drive?
     const driving = Object.keys(a).find((k) => k !== 'for_ms');
-    if (driving && this.mine?.seat !== 0)
+    if (driving && !this.mine)
       return { ok: false, error: `you have no car to drive yet: ${driving} can wait` };
     // an action replaces what was held; fields not given let go
     this.held = {
@@ -684,12 +670,11 @@ export class PlaySession {
     view['you'] = mine
       ? {
           car: mine.car,
-          seat: SEATS[mine.seat],
           team: this.teamName(this.cars[mine.car]?.team ?? -1),
           alive: me?.alive ?? true,
         }
       : null;
-    if (!mine) view['note'] = 'Every seat is taken by a person: you are watching.';
+    if (!mine) view['note'] = 'Every car has a person at the wheel: you are watching.';
     const teamsInPlay = [...new Set(this.cars.map((c) => c.team))];
     view['score'] = Object.fromEntries(
       teamsInPlay.map((t) => [
@@ -712,21 +697,8 @@ export class PlaySession {
         hp: Math.round(c.hp),
         alive: c.alive,
         nitro: r2(c.boostFuel),
-        guns: c.guns.map((g) => ({
-          heading: compass(g.yaw),
-          heat: r2(g.heat),
-          jam: g.jam,
-          firing: g.firing,
-        })),
-        crew: (this.crew[i] ?? []).map((t) =>
-          t === 'bot'
-            ? 'cpu'
-            : t === 'empty'
-              ? null
-              : t.p === this.net.id
-                ? 'you'
-                : playerName(this.seatName(t.p), t.i),
-        ),
+        gun: { heading: compass(c.gun.yaw), heat: r2(c.gun.heat), jam: c.gun.jam, firing: c.gun.firing },
+        driver: this.driverName(this.drivers[i] ?? 'empty'),
         ...(me && i !== mine?.car
           ? {
               dist: r1(Math.hypot(c.x - me.x, c.z - me.z)),
@@ -749,7 +721,7 @@ export class PlaySession {
     }));
     if (mine && me) {
       view['car'] = this.systems(mine.car);
-      if (mine.seat === 0) view['driver'] = this.driverView(me);
+      view['driver'] = this.driverView(me);
     }
     const t = this.townNow();
     if (t && this.townSent !== this.townKey) {
@@ -757,6 +729,13 @@ export class PlaySession {
       view['town'] = this.townView(t.layout);
     }
     return view;
+  }
+
+  /** Who drives a car, as the agent sees it: you, a player or agent by name, cpu, or nobody (null). */
+  private driverName(t: SeatTaker): string | null {
+    if (t === 'bot') return 'cpu';
+    if (t === 'empty') return null;
+    return t.p === this.net.id ? 'you' : playerName(this.seatName(t.p), t.i);
   }
 
   private systems(i: number): Record<string, unknown> | null {
@@ -802,9 +781,7 @@ export class PlaySession {
       boosting: me.boosting,
       handbrake: me.handbrake,
       burn: me.burnOn ? r1(me.burnT) : 0,
-      gun: me.guns[0]
-        ? { heat: r2(me.guns[0].heat), overheated: me.guns[0].overheat, firing: me.guns[0].firing }
-        : null,
+      gun: { heat: r2(me.gun.heat), overheated: me.gun.overheat, firing: me.gun.firing },
     };
     if (!t) {
       out['around'] = null;

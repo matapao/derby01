@@ -41,8 +41,6 @@ export function bindHumanHud(root: HTMLElement): HumanHud {
     info: element('.vp-info'),
     burn: element('.vp-burn'),
     pts: element('.vp-pts'),
-    camtag: element('.camtag'),
-    camdata: element('.camdata'),
     last: {},
   };
 }

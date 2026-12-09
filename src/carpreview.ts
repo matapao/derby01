@@ -66,7 +66,7 @@ export function showCarPreviews(
       row = undefined;
     }
     if (!row) {
-      const car = createCar(i, { team: cfg.team, kit: cfg.kit, seats: ['bot', 'bot', 'bot', 'bot'] });
+      const car = createCar(i, { team: cfg.team, kit: cfg.kit, seats: ['bot'] });
       preview.scene.add(car.root);
       row = { key, car };
       preview.cars.set(i, row);
@@ -94,8 +94,7 @@ function frame(t: number) {
     if (!row.canvas || !row.canvas.isConnected) continue;
     for (const r of P.cars.values()) r.car.root.visible = r === row; // one car at a time
     row.car.yaw = t * 0.0006 + i * 1.3;
-    row.car.gun[1].yaw = row.car.yaw;
-    row.car.gun[2].yaw = row.car.yaw + Math.PI;
+    row.car.gun.yaw = row.car.yaw;
     syncCarVisual(row.car, 0);
     P.renderer.render(P.scene, P.camera);
     const g = canvasContext(row.canvas);

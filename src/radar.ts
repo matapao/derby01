@@ -1,6 +1,5 @@
 import { requireValue } from './required-fields.ts';
 import type { Car } from './car-types.ts';
-import { gunAt, isGunSeat } from './gameplay/guns.ts';
 import { canvasContext } from './browser-dom.ts';
 import * as THREE from 'three';
 import { CARDIM, TAU, TEAMS, _v1, clamp, rand, wrapPi } from './core.ts';
@@ -361,19 +360,6 @@ export function drawRadarScreen(h: import('./human-types.ts').LocalHuman) {
     c.textAlign = 'center';
   }
   c.globalAlpha = 1;
-  // where the gun points
-  if (!h.dead && isGunSeat(h.seat)) {
-    const g = gunAt(car, h.seat),
-      ga = rot + Math.atan2(Math.cos(g.yaw), Math.sin(g.yaw));
-    c.strokeStyle = 'rgba(255,255,255,0.75)';
-    c.lineWidth = Math.max(1, unit * 0.18);
-    c.setLineDash([4, 3]);
-    c.beginPath();
-    c.moveTo(cx, cy);
-    c.lineTo(cx + Math.cos(ga) * R0 * 0.55, cy + Math.sin(ga) * R0 * 0.55);
-    c.stroke();
-    c.setLineDash([]);
-  }
   // you, in the middle, nose up
   drawArrow2(c, cx, cy, Math.PI, unit * 1.2, '#7dffb0', '#021a0b', Math.max(1.5, unit * 0.25));
   // damage: snow on the screen

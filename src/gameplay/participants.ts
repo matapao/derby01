@@ -10,10 +10,6 @@ export interface ParticipantState<C> extends ControlReader {
   hintT?: number;
   localIndex?: number;
   devSeq?: number;
-  aim?: { yaw: number; pitch: number } | null;
-  lookBack?: boolean;
-  relYawF?: number;
-  relYawB?: number;
 }
 export function participantState<C>(id: number, device: string, car: C, seat: number): ParticipantState<C> {
   return {
@@ -24,20 +20,12 @@ export function participantState<C>(id: number, device: string, car: C, seat: nu
     car,
     seat,
     dead: false,
-    aim: null,
-    lookBack: false,
-    relYawF: 0,
-    relYawB: 0,
   };
 }
-/** Changing seats must not carry a predicted aim into the new role. */
+/** A player moved to another car: their steering starts afresh there. */
 export function resetSeatState<C>(human: ParticipantState<C>, car: C, seat: number): void {
   human.car = car;
   human.seat = seat;
-  human.aim = null;
-  human.lookBack = false;
-  human.relYawF = 0;
-  human.relYawB = 0;
   human.mouseSteer = 0;
   human.hintT = 6;
 }

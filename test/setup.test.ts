@@ -33,8 +33,8 @@ test('saved settings rebuild teams, bound fields and remove overlapping or unkno
     botSkill: 1,
     mapSeed: 42,
     cars: [
-      { team: 0, kit: 'stock', seats: ['kbm', 'bot', 'bot'] },
-      { team: 1, kit: 'stock', seats: ['pad0', 'bot', 'bot'] },
+      { team: 0, kit: 'stock', seats: ['kbm'] },
+      { team: 1, kit: 'stock', seats: ['pad0'] },
     ],
   });
   assert.deepEqual(saved, before, 'decoding never mutates its input');
@@ -49,8 +49,8 @@ test('valid settings survive, malformed cars receive safe defaults, and four-sea
       botSkill: 2,
       mapSeed: 99999,
       cars: [
-        { team: 0, kit: 'stock', seats: ['bot', 'bot', 'bot'] },
-        { team: 1, kit: 'rally', seats: ['keys', 'bot', 'bot'] },
+        { team: 0, kit: 'stock', seats: ['bot'] },
+        { team: 1, kit: 'rally', seats: ['keys'] },
       ],
     },
   );
@@ -72,8 +72,8 @@ test('each car allows only one player in the driver seat without consuming extra
       botSkill: 1,
       mapSeed: 7,
       cars: [
-        { team: 0, kit: 'stock', seats: ['keys', 'bot', 'bot'] },
-        { team: 1, kit: 'rally', seats: ['pad0', 'bot', 'bot'] },
+        { team: 0, kit: 'stock', seats: ['keys'] },
+        { team: 1, kit: 'rally', seats: ['pad0'] },
       ],
     },
   );
@@ -82,7 +82,7 @@ test('each car allows only one player in the driver seat without consuming extra
 test("a gamepad takes the seat of the screen's own player where that is the only player", () => {
   const isHuman = (slot: string) => slot !== 'bot';
   const cars = (...drivers: string[]) =>
-    drivers.map((driver, team) => ({ team, kit: 'stock', seats: [driver, 'bot', 'bot'] }));
+    drivers.map((driver, team) => ({ team, kit: 'stock', seats: [driver] }));
   for (const own of ['kbm', 'touch']) {
     const alone = cars(own, 'bot');
     assert.equal(padTakesScreenSeat(alone, 'pad0', isHuman), true);

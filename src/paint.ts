@@ -1,4 +1,4 @@
-import { drawPaintLayer, fadeCameraPaint, paintViewSurface, wipeShieldPaint } from './paint-view.ts';
+import { drawPaintLayer, windshieldOverlay, wipeShieldPaint } from './paint-view.ts';
 import { requireValue } from './required-fields.ts';
 import type { Car } from './car-types.ts';
 import type { LocalHuman } from './human-types.ts';
@@ -16,7 +16,7 @@ import { FX, share } from './net/effects.ts';
 
 // =====================================================================
 //  Paint: splat stamps, splats on the ground and walls, paint on the cars,
-//  the wiped windshield and paint on the turret camera lenses.
+//  and the wiped windshield.
 // =====================================================================
 function seeded(seed: number) {
   return () => {
@@ -420,15 +420,6 @@ export function paintHitCar(
   // side and rear windows crack where the ball lands
   if (Math.random() < 0.85 && (axis === 0 || (axis === 2 && sign < 0)))
     crackGlassAt(car, l, rand(0.85, 1.25));
-  // the little cameras on the turrets
-  const dh = Math.hypot(l.x, l.y - 1.15, l.z - 1.45),
-    dtk = Math.hypot(l.x, l.y - 1.05, l.z + 1.72);
-  if (dh < 0.95)
-    GL.hood.splat(clamp(0.5 - l.x * 0.45 + rand(-0.2, 0.2), 0.1, 0.9), rand(0.15, 0.7), rand(80, 125), css);
-  else if (dh < 1.9) GL.hood.spray(4, css);
-  if (dtk < 0.95)
-    GL.trunk.splat(clamp(0.5 + l.x * 0.45 + rand(-0.2, 0.2), 0.1, 0.9), rand(0.15, 0.7), rand(80, 125), css);
-  else if (dtk < 1.9) GL.trunk.spray(4, css);
 }
 
 // ---------------------------------------------------------------------
@@ -441,7 +432,6 @@ export class WipedGlass {
   area: number;
   cv: HTMLCanvasElement;
   g: CanvasRenderingContext2D;
-  readonly surface: 'windshield' | 'camera';
   wipers: { x: number; y: number; len: number }[];
   period: number;
   a0: number;
@@ -464,16 +454,7 @@ export class WipedGlass {
     up: number;
   } | null = null; // the windshield's cracks
   // wipers: [{ x, y, len }] in canvas pixels; angles a0..a1 in radians (0 = blade lying to the left)
-  constructor(
-    w: number,
-    h: number,
-    wipers: WipedGlass['wipers'],
-    period: number,
-    a0: number,
-    a1: number,
-    surface: 'windshield' | 'camera' = 'windshield',
-  ) {
-    this.surface = surface;
+  constructor(w: number, h: number, wipers: WipedGlass['wipers'], period: number, a0: number, a1: number) {
     this.area = w * h;
     this.cv = document.createElement('canvas');
     this.cv.width = w;
@@ -481,7 +462,7 @@ export class WipedGlass {
     this.g = canvasContext(this.cv);
     this.w = w;
     this.h = h;
-    this.wipers = surface === 'camera' ? [] : wipers;
+    this.wipers = wipers;
     this.period = period;
     this.a0 = a0;
     this.a1 = a1;
@@ -523,12 +504,6 @@ export class WipedGlass {
     this.dirty = true;
   }
   update(dt: number) {
-    if (this.surface === 'camera') {
-      const cover = fadeCameraPaint(this.g, this.w, this.h, this.cover, dt);
-      if (cover !== this.cover) this.dirty = true;
-      this.cover = cover;
-      return;
-    }
     const prev = this.ang;
     this.phase += (dt * TAU) / this.period;
     const s = Math.sin(this.phase),
@@ -576,8 +551,6 @@ export function initCarPaint(car: Pick<Car, 'body' | 'paint' | 'rubberMat' | 'tr
       1.3,
       3.0,
     ),
-    hood: new WipedGlass(320, 180, [], 1, 0, 0, 'camera'),
-    trunk: new WipedGlass(320, 180, [], 1, 0, 0, 'camera'),
   };
   // windshield cracks: their own canvas (the wipers can't wipe those)
   const sh = glass.shield;
@@ -863,8 +836,8 @@ export function updatePaint(dt: number, running: boolean) {
     G.humans.filter((h) => h.seat === 0 && h.camMode === 'cockpit' && !h.dead).map((h) => h.car),
   );
   for (const car of G.cars) {
-    if (running && car.alive) for (const glass of Object.values(car.glass)) glass.update(dt);
     const sh = car.glass.shield;
+    if (running && car.alive) sh.update(dt);
     for (const arm of car.wiperArms) arm.rotation.z = Math.PI - sh.ang;
     if (sh.dirty && now - sh.up > (cockpit.has(car) ? 0 : 0.1)) {
       sh.tex.needsUpdate = true;
@@ -915,14 +888,13 @@ export function drawBalls() {
   if (n && ballMesh.instanceColor) ballMesh.instanceColor.needsUpdate = true;
 }
 
-// Windshield effects belong to the driver; turret camera overlays contain paint only.
+// The windshield's paint over the chase view.
 export function drawPaintOverlay(h: LocalHuman) {
   const u = h.hud;
   if (!u) return;
-  const key = paintViewSurface(h.seat, h.camMode, !h.dead && h.car.alive);
   const context = u.paintCtx;
   const canvas = u.paint;
-  if (!key) {
+  if (!windshieldOverlay(h.camMode, !h.dead && h.car.alive)) {
     if (u.last.paintOn) {
       context.clearRect(0, 0, canvas.width, canvas.height);
       u.last.paintOn = false;
@@ -931,5 +903,5 @@ export function drawPaintOverlay(h: LocalHuman) {
   }
   u.last.paintOn = true;
   context.clearRect(0, 0, canvas.width, canvas.height);
-  drawPaintLayer(context, h.car.glass[key], canvas.width, canvas.height, key === 'shield');
+  drawPaintLayer(context, h.car.glass.shield, canvas.width, canvas.height);
 }
