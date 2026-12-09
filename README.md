@@ -1,7 +1,7 @@
 # derby01
 
-A browser paintball demolition derby. One person drives each car and fires its hood gun; the computer drives
-the cars nobody takes.
+A browser paintball demolition derby. One person drives each car, and its hood gun fires by itself when a car is
+in front; the computer drives the cars nobody takes.
 Play locally or join a Zirbel host.
 
 ## Run

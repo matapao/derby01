@@ -1,11 +1,11 @@
 {
-  "about": "derby01 is a paintball demolition derby: two to eight cars, one per team, one person in each. The driver drives and fires the paintball gun on the hood, which points where the car points: you aim by steering and tilt the gun for range. The computer drives the cars nobody takes. Rounds are played in a small town that grows with the cars: a ring road you can lap, an open square, office blocks, a park and a car park. Points come from damage, wrecks, shooting radars off (the headshot), holding slides (burns) and being the last car standing; they add up over a match. One screen hosts the round, the others draw it. Everything you can change is data in data/: the town as a layout of pieces (town), the piece catalogue (pieces) and prefabs, the kits (how each car drives and what it wears), the car, the guns, damage, points, the car's systems, supply drops, bots, physics, rounds, controls and the town generator's recipe. A new revision of the data is used from the next round, by every screen alike.",
+  "about": "derby01 is a paintball demolition derby: two to eight cars, one per team, one person in each. The driver only drives: the paintball gun on the hood fires by itself when another car is in front, so you aim by steering. The computer drives the cars nobody takes. Rounds are played in a small town that grows with the cars: a ring road you can lap, an open square, office blocks, a park and a car park. Points come from damage, wrecks, shooting radars off (the headshot), holding slides (burns) and being the last car standing; they add up over a match. One screen hosts the round, the others draw it. Everything you can change is data in data/: the town as a layout of pieces (town), the piece catalogue (pieces) and prefabs, the kits (how each car drives and what it wears), the car, the guns, damage, points, the car's systems, supply drops, bots, physics, rounds, controls and the town generator's recipe. A new revision of the data is used from the next round, by every screen alike.",
   "feel": [
-    "Two to eight cars, one per team, one person in each: the driver, who also fires the hood gun. The computer drives the cars nobody takes.",
+    "Two to eight cars, one per team, one person in each: the driver; the hood gun fires by itself. The computer drives the cars nobody takes.",
     "Paintball, not guns: hits splat in the team's colour, nothing burns or bleeds, and a wrecked car goes off like a party popper.",
     "Arcade handling: kits differ a little and fairly, and what one does better it pays for somewhere else.",
     "Fat rubber bumpers and dodgem bounces: crashes are fun and the car falls apart bit by bit.",
-    "Driving is aiming: the gun points where the car does, so lining up a shot is a driving skill.",
+    "Driving is aiming: the gun fires by itself at a car in front, so lining up a shot is a driving skill.",
     "The town is a believable small Nordic town: brick and white offices, rowans, lamp posts, a fjord beyond. No brands, logos or real people's names anywhere.",
     "Rounds last a few minutes and the next starts by itself; points add up over the match.",
     "Short plain words on screen, labels in capitals.",
@@ -61,15 +61,18 @@
       "id": "car",
       "file": "data/car.json",
       "schema": "data/car.schema.json",
-      "about": "What every car has: health and weight, the seats' names, how far the turrets swing, the roof radar, the rubber bumpers and the lights.",
+      "about": "What every car has: health and weight, how far the turrets swing, the roof radar, the rubber bumpers and the lights.",
       "how": ["Longer rounds: raise hp (at most 100) or the bumpers' hp."]
     },
     {
       "id": "guns",
       "file": "data/guns.json",
       "schema": "data/guns.schema.json",
-      "about": "The paintball markers: rate, damage, spread, ball speed and drop, heat, overheating and jams.",
-      "how": ["A gun that overheats sooner: raise heat. One that cools faster: raise cool."]
+      "about": "The paintball markers: when the hood gun fires by itself (auto: cone, range, assist, hold), rate, damage, spread, ball speed and drop, heat and overheating.",
+      "how": [
+        "A gun that overheats sooner: raise heat. One that cools faster: raise cool.",
+        "A wider or longer reach for the automatic fire: raise auto.cone or auto.range."
+      ]
     },
     {
       "id": "points",
@@ -106,8 +109,8 @@
       "id": "bots",
       "file": "data/bots.json",
       "schema": "data/bots.schema.json",
-      "about": "The three bot levels (easy, normal, hard): how they drive, aim and fire.",
-      "how": ["Kinder hard bots: lower levels[2].dmg or raise its wobble."]
+      "about": "The three bot levels (easy, normal, hard): how hard they drive and how much their paintballs hurt. Their guns fire by themselves, like everyone's.",
+      "how": ["Kinder hard bots: lower levels[2].dmg or levels[2].throttle."]
     },
     {
       "id": "physics",
@@ -144,8 +147,8 @@
       "id": "controls",
       "file": "data/controls.json",
       "schema": "data/controls.schema.json",
-      "about": "How fast the turrets turn for mouse, keys and gamepads.",
-      "how": ["Slower mouse aiming: lower mouse."]
+      "about": "How controllers are read: the gamepad's stick deadzone.",
+      "how": ["Less stick drift: raise pad.deadzone."]
     }
   ],
   "assets": "assets/assets.json",
@@ -224,14 +227,20 @@
     },
     {
       "path": "src/combat.ts",
-      "about": "Paintball markers and the balls in flight: aiming, lofting, heat, jams, hits.",
+      "about": "Paintball markers and the balls in flight: lofting, heat, hits.",
       "editable": true
     },
     {
       "path": "src/control.ts",
-      "about": "Keyboard, mouse and gamepad input; the bots' driving and aiming.",
+      "about": "Keyboard, mouse and gamepad input; the bots' driving.",
       "editable": true,
-      "hooks": ["botDrive(b, dt), botGun(b, dt): what a bot does each frame."]
+      "hooks": ["botDrive(b, dt): how a bot drives each frame."]
+    },
+    {
+      "path": "src/autogun.ts",
+      "about": "The hood gun firing by itself: which car in front it picks, how far it leans toward it, when it stops.",
+      "editable": true,
+      "hooks": ["updateAutoGun(car, dt): points and fires a car's hood gun each frame, for every driver."]
     },
     {
       "path": "src/touch.ts",

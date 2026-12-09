@@ -1,9 +1,9 @@
 # derby01
 
 A paintball demolition derby for the browser, in TypeScript and three.js, with clear stylized
-graphics. Two to eight cars, one person per car: the driver, who also fires the paintball gun on the
-hood. The gun points where the car points, so you aim by steering, tilt it for range with the mouse
-or the right stick, and fire with a left click or `RT`. The windshield stays in its frame however
+graphics. Two to eight cars, one person per car: the driver. The paintball gun on the hood fires by
+itself when another car is in front and nothing is in the way, leaning a little toward it, so you aim
+by driving. The windshield stays in its frame however
 cracked, so paint keeps landing on it and blocks the view until the wipers sweep it away (paint
 beyond their reach stays until a new windscreen goes in); only a smashed rear window falls off. Rubber bumpers cushion impacts like Tivoli bumper cars while panels
 still loosen and fly off. The computer drives the cars nobody takes. In a host's space, other screens
@@ -16,8 +16,10 @@ join online.
 - **Nitro** gives a burst of speed, with a flame out of the exhaust.
 - **Points**: damage you do, wrecks (+250), knocking off the roof radar (+150), held drifts and
   donuts, last car standing (+200).
-- **The hood gun** heats up as it fires: a hot gun sprays wider, and an overheated one stops until it
-  cools, so fire in bursts.
+- **The hood gun** fires by itself at a car in front (`guns.auto`: the cone, range, how far it leans
+  and how long it keeps firing after the car leaves the cone). It heats up as it fires: a hot gun
+  sprays wider, and one held on a car too long overheats and stops until it cools. The computer's
+  cars and agents use the same gun.
 - **Supply drops** mend the car as you drive over them: F refuels, T refits a lost wheel or replaces a
   flat (or the most worn tyre), B refits the bumpers and tightens loose panels, W fits a new windscreen. A
   car a drop would mend nothing on leaves it lying. A fire burns for a few seconds and goes out by itself;
@@ -32,24 +34,24 @@ join online.
 
 ## Controls
 
-Everyone drives. The gun on the hood points where the car points; these fire it and tilt it.
+Everyone drives; the gun on the hood fires by itself.
 
-| Device           | Drive                                                                  | Hood gun                             |
-| ---------------- | ---------------------------------------------------------------------- | ------------------------------------ |
-| Keyboard + mouse | WASD, Space handbrake, Shift nitro, V camera                           | left click fires, the mouse tilts it |
-| Keys: WASD       | WASD, Space handbrake, Shift nitro, V camera                           | Space fires too, W/S tilt it         |
-| Keys: arrows     | arrows, Enter handbrake, right Shift nitro, comma camera               | Enter fires too, ↑/↓ tilt it         |
-| Mouse only       | move steers, left gas, right brake                                     | left fires too, the mouse tilts it   |
-| Gamepad          | left stick, RT gas, LT brake, A handbrake, X nitro, B camera           | RT fires too, right stick tilts it   |
-| Touch            | left thumb steers, gas / brake / nitro / handbrake under the right one | no fire button yet                   |
+| Device           | Drive                                                                  |
+| ---------------- | ---------------------------------------------------------------------- |
+| Keyboard + mouse | WASD, Space handbrake, Shift nitro, V camera, the mouse looks round    |
+| Keys: WASD       | WASD, Space handbrake, Shift nitro, V camera                           |
+| Keys: arrows     | arrows, Enter handbrake, right Shift nitro, comma camera               |
+| Mouse only       | move steers, left gas, right brake                                     |
+| Gamepad          | left stick, RT gas, LT brake, A handbrake, X nitro, B camera           |
+| Touch            | left thumb steers, gas / brake / nitro / handbrake under the right one |
 
 Esc (Start, ❚❚) pauses. The setup screen lists every binding. Phones and tablets play by touch (picked
 by themselves; the last device used wins) and go full screen where the browser lets them.
 
 ## First visit and picture
 
-The first visit shows a short guide in two pages, driving and the hood gun, each with device controls and
-point scoring.
+The first visit shows a short guide in two pages, driving (with device controls) and the hood gun, each
+with point scoring.
 Skip or finish remembers the current guide version; **How to play** opens it again. **Sound & picture**
 offers Auto (adaptive detail), Older laptop (650,000-pixel budget) and Sharp (1.5-million-pixel budget).
 All modes cap device pixel ratio at one. Auto starts at one million pixels, reduces sustained GPU load,
@@ -74,7 +76,7 @@ After `npm run zirbel`, run `node test/live/body-damage.ts <link A> <link B>` fo
 replica scenario. It needs a host that serves `dist/zirbel/derby01` with the net module, and two
 members' links of one space on its command line (`test/live/links.ts`). It checks
 all six loose panels, visible door/hood motion, progressive detachment, turret anchoring, wheel/detail agreement,
-seat/pause/menu controls, and fresh intact cars after host takeover and restart. Proof images go
+pause/menu controls, and fresh intact cars after host takeover and restart. Proof images go
 to the reported temporary folder, or `ARTIFACT_DIR` when set. This checks resource bounds and
 cleanup; it does not benchmark frame rate on an older laptop.
 

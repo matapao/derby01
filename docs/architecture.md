@@ -21,6 +21,7 @@ Portable `src/gameplay/` rules receive state, tuning and effects explicitly, wit
 | Car systems and supply drops                    | `systems.ts`, `drops.ts`                                                                 |
 | Canvas and effects                              | `views.ts`, `paint.ts`, `fx.ts`, `sharedfx.ts`, `radar.ts`                               |
 | Audio and devices                               | `audio.ts`, `control.ts`, `touch.ts`                                                     |
+| The hood gun firing by itself                   | `autogun.ts`, `gameplay/guns.ts`                                                         |
 | Session, commands, crew and authority           | `net/context.ts`, `commands.ts`, `crew.ts`, `router.ts`, `session.ts`                    |
 | Agent contracts                                 | `agent/`                                                                                 |
 | Build and loopback file serving                 | `../tools/build.ts`, `../tools/server.ts`                                                |
@@ -69,7 +70,7 @@ and `camera-fov.ts` fits a camera to its view's shape.
 
 ## Competition and statistics
 
-`gameplay/competition*` owns rules and report validation. `competition.ts` observes authoritative events and retains the last report, in memory for the match; shot identity survives seat changes.
+`gameplay/competition*` owns rules and report validation. `competition.ts` observes authoritative events and retains the last report, in memory for the match; shots are credited to the driver.
 `competition-ui.ts` shows that report. `flow.ts` owns round sampling and bounded report delivery to replicas. Precision includes only observable supported actions.
 
 Derby collects nothing: no metrics, no high scores, no records of rounds, scores or players are kept on the device or sent anywhere.
