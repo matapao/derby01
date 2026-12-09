@@ -1,0 +1,404 @@
+/* Derby's controller: a paintball demolition derby's dashboard, held landscape. 1rem is a hundredth of the short side
+   (pad.js), so it holds on any phone and when the page turns the surface for a phone held upright. No gap, inset,
+   clamp(), aspect-ratio or :has: old phones are controllers too. */
+@font-face {
+  font-family: 'Bungee';
+  src: url('../assets/fonts/Bungee-400.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 700;
+  src: url('../assets/fonts/BarlowCondensed-700.woff2') format('woff2');
+  font-display: swap;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #16181b;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+#surface {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  color: #f6f2e7;
+  /* Paint splats on packed dirt. */
+  background:
+    radial-gradient(
+      circle at 12% 78%,
+      rgba(47, 111, 214, 0.32) 0,
+      rgba(47, 111, 214, 0.32) 3rem,
+      transparent 3.3rem
+    ),
+    radial-gradient(
+      circle at 15% 70%,
+      rgba(47, 111, 214, 0.22) 0,
+      rgba(47, 111, 214, 0.22) 1.2rem,
+      transparent 1.4rem
+    ),
+    radial-gradient(
+      circle at 63% 12%,
+      rgba(200, 64, 43, 0.3) 0,
+      rgba(200, 64, 43, 0.3) 2.2rem,
+      transparent 2.5rem
+    ),
+    radial-gradient(
+      circle at 88% 92%,
+      rgba(111, 211, 74, 0.22) 0,
+      rgba(111, 211, 74, 0.22) 4rem,
+      transparent 4.3rem
+    ),
+    radial-gradient(
+      circle at 40% 40%,
+      rgba(255, 194, 26, 0.14) 0,
+      rgba(255, 194, 26, 0.14) 6rem,
+      transparent 6.4rem
+    ),
+    repeating-linear-gradient(115deg, #22252a 0, #22252a 0.6rem, #1e2125 0.6rem, #1e2125 1.4rem);
+}
+#surface.turned {
+  transform: rotate(90deg) translateY(-100%);
+  transform-origin: top left;
+}
+button {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#top,
+#steer,
+#hand,
+#brake,
+#nitro,
+#gas,
+#status {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+/* Hazard stripes along the top. */
+#top {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 15%;
+  background: #121416;
+}
+#top:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1rem;
+  height: 3rem;
+  background: repeating-linear-gradient(-45deg, #ffc21a 0, #ffc21a 2.4rem, #1b1b1b 2.4rem, #1b1b1b 4.8rem);
+  border-bottom: 0.5rem solid #000;
+  pointer-events: none;
+}
+#top h1 {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  margin: 0;
+  text-align: center;
+  font:
+    400 7.5rem/13rem 'Bungee',
+    Impact,
+    sans-serif;
+  color: #ffc21a;
+  letter-spacing: 0.06em;
+  text-shadow: 0.5rem 0.5rem 0 #000;
+  pointer-events: none;
+}
+#seat {
+  position: absolute;
+  left: 4%;
+  top: 2.5rem;
+  height: 8rem;
+  padding: 0 2.5rem;
+  border-radius: 1rem;
+  font:
+    400 5.5rem/8rem 'Bungee',
+    Impact,
+    sans-serif;
+  color: #1b1b1b;
+  background: #ffc21a;
+  transform: rotate(-3deg);
+}
+#cam,
+#pause {
+  position: absolute;
+  top: 2rem;
+  height: 9rem;
+  border: 0.6rem solid #000;
+  border-radius: 1.4rem;
+  background: #30353c;
+  box-shadow: 0 0.8rem 0 #000;
+}
+#cam {
+  right: 18%;
+  width: 18rem;
+  font:
+    400 4.5rem/1 'Bungee',
+    Impact,
+    sans-serif;
+}
+#pause {
+  right: 4%;
+  width: 12rem;
+}
+#pause i {
+  display: inline-block;
+  width: 1.6rem;
+  height: 4.4rem;
+  margin: 0 0.7rem;
+  background: #f6f2e7;
+  vertical-align: middle;
+}
+
+/* The left thumb's floating wheel: wherever the thumb lands is straight ahead. */
+#steer {
+  left: 0;
+  top: 15%;
+  width: 47%;
+  height: 85%;
+}
+#wheel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 62rem;
+  height: 62rem;
+  margin: -31rem 0 0 -31rem;
+  overflow: visible;
+}
+#wheel .rim {
+  fill: none;
+  stroke: #0b0c0d;
+  stroke-width: 12;
+}
+#wheel .rim-paint {
+  fill: none;
+  stroke: #3b4048;
+  stroke-width: 7;
+  stroke-dasharray: 9 4;
+}
+#wheel .spoke {
+  fill: #2b2f35;
+  stroke: #0b0c0d;
+  stroke-width: 2.5;
+}
+#wheel .hub {
+  fill: #ffc21a;
+  stroke: #0b0c0d;
+  stroke-width: 3;
+}
+#wheel .mark {
+  fill: #ff5a4f;
+}
+#steer.on #wheel .rim-paint {
+  stroke: #ffc21a;
+}
+#anchor {
+  position: absolute;
+  width: 10rem;
+  height: 10rem;
+  margin: -5rem 0 0 -5rem;
+  border: 0.6rem dashed rgba(255, 194, 26, 0.7);
+  border-radius: 50%;
+  display: none;
+}
+#steer.on #anchor {
+  display: block;
+}
+#steer .hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3rem;
+  margin: 0;
+  text-align: center;
+  font-size: 5rem;
+  letter-spacing: 0.3em;
+  color: rgba(246, 242, 231, 0.45);
+}
+
+/* The right thumb: hand brake over the brake, nitro over the gas, out at the edge. */
+#hand {
+  left: 51%;
+  top: 20%;
+  width: 18%;
+  height: 33%;
+  border: 0.7rem solid #000;
+  border-radius: 2rem;
+  background: #c8402b;
+  box-shadow: 0 1.2rem 0 #000;
+  font:
+    400 5rem/1.05 'Bungee',
+    Impact,
+    sans-serif;
+}
+#hand .lever {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  width: 3rem;
+  height: 34%;
+  margin-left: -1.5rem;
+  border-radius: 1.5rem;
+  background: #f6f2e7;
+  border: 0.5rem solid #000;
+  transform-origin: 50% 100%;
+}
+#hand .label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12%;
+}
+#nitro {
+  left: 72%;
+  top: 20%;
+  width: 25%;
+  height: 22%;
+  border: 0.7rem solid #000;
+  border-radius: 8rem;
+  background: repeating-linear-gradient(90deg, #2f6fd6 0, #2f6fd6 3rem, #2a62bd 3rem, #2a62bd 3.6rem);
+  box-shadow: 0 1.2rem 0 #000;
+  font:
+    400 6rem/1 'Bungee',
+    Impact,
+    sans-serif;
+  text-shadow: 0.4rem 0.4rem 0 #000;
+}
+#nitro .flame {
+  display: inline-block;
+  width: 4rem;
+  height: 6rem;
+  margin-right: 1.5rem;
+  vertical-align: -0.8rem;
+  border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%;
+  background: radial-gradient(circle at 50% 75%, #fff6a8 0, #ffc21a 40%, #ff5a1f 75%);
+  border: 0.4rem solid #000;
+}
+.pedal {
+  border: 0.7rem solid #000;
+  border-radius: 2.2rem;
+  overflow: hidden;
+  /* Tread plate. */
+  background:
+    repeating-linear-gradient(
+      45deg,
+      transparent 0,
+      transparent 2.4rem,
+      rgba(0, 0, 0, 0.35) 2.4rem,
+      rgba(0, 0, 0, 0.35) 3rem
+    ),
+    repeating-linear-gradient(-45deg, #8b929b 0, #8b929b 2.4rem, #737a83 2.4rem, #737a83 3rem);
+  box-shadow: 0 1.4rem 0 #000;
+  font:
+    400 6rem/1 'Bungee',
+    Impact,
+    sans-serif;
+  color: #1b1b1b;
+}
+#brake {
+  left: 51%;
+  top: 58%;
+  width: 18%;
+  height: 37%;
+}
+#gas {
+  left: 72%;
+  top: 46%;
+  width: 25%;
+  height: 49%;
+}
+.pedal .fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0;
+  background: rgba(255, 194, 26, 0.85);
+}
+#brake .fill {
+  background: rgba(255, 90, 79, 0.85);
+}
+.pedal .label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 16%;
+  text-shadow: 0 0.3rem 0 rgba(255, 255, 255, 0.35);
+}
+.pedal small {
+  display: block;
+  margin-top: 1rem;
+  font:
+    700 3.6rem/1 'Barlow Condensed',
+    'Arial Narrow',
+    sans-serif;
+  letter-spacing: 0.12em;
+}
+
+/* Held. */
+.down {
+  transform: translateY(1rem);
+  box-shadow: 0 0.2rem 0 #000 !important;
+}
+#hand.down .lever {
+  transform: rotate(-35deg);
+}
+#hand.down {
+  background: #ff5a4f;
+}
+#nitro.down {
+  background: repeating-linear-gradient(90deg, #6ea2ff 0, #6ea2ff 3rem, #2f6fd6 3rem, #2f6fd6 3.6rem);
+}
+#cam.down,
+#pause.down {
+  background: #ffc21a;
+  color: #1b1b1b;
+}
+
+#status {
+  left: 0;
+  top: 15%;
+  width: 100%;
+  height: 85%;
+  padding: 12rem 10%;
+  text-align: center;
+  background: rgba(18, 20, 22, 0.92);
+}
+#status[hidden] {
+  display: none;
+}
+#status-title {
+  margin: 0 0 4rem;
+  font:
+    400 9rem/1.1 'Bungee',
+    Impact,
+    sans-serif;
+  color: #ffc21a;
+}
+#status-text {
+  margin: 0;
+  font-size: 6rem;
+  line-height: 1.25;
+}

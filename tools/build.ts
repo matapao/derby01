@@ -53,6 +53,10 @@ export async function buildGame(out: string, { zirbel = false, dev = false } = {
       JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }
     ).version;
     writeFileSync(join(out, 'zirbel.json'), JSON.stringify(manifest, null, 2) + '\n');
+    // The library's cover, and the phones' own controller while the game runs (zirbel.json controls.page): it needs
+    // Skalet's /.skalet/controls.js, so only the zirbel build has it.
+    cpSync(join(ROOT, 'cover.jpg'), join(out, 'cover.jpg'));
+    cpSync(join(ROOT, 'pad'), join(out, 'pad'), { recursive: true });
     await buildAgents(out);
   }
   let bytes = 0,

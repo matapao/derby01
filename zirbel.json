@@ -14,6 +14,9 @@
     "min": 1,
     "max": 8
   },
+  "screen": {
+    "players": 4
+  },
   "entry": "index.html",
   "runsOn": "Phones, tablets and computers",
   "orientation": "landscape",
@@ -74,5 +77,81 @@
       "license": "Pixabay Content License"
     }
   ],
-  "stage": "released"
+  "stage": "released",
+  "cover": {
+    "hue": 28,
+    "focus": [0.42, 0.55]
+  },
+  "controls": {
+    "page": "pad/index.html",
+    "layout": {
+      "title": "DERBY",
+      "titleColor": "#ffc21a",
+      "top": [
+        {
+          "type": "button",
+          "id": "b",
+          "label": "CAMERA",
+          "size": "s",
+          "color": "plain"
+        },
+        {
+          "type": "button",
+          "id": "start",
+          "label": "START",
+          "size": "s",
+          "color": "plain"
+        }
+      ],
+      "left": [
+        {
+          "type": "stick",
+          "id": "ls"
+        }
+      ],
+      "center": [
+        {
+          "type": "button",
+          "id": "x",
+          "label": "NITRO",
+          "size": "m",
+          "color": "#2f6fd6"
+        },
+        {
+          "type": "button",
+          "id": "a",
+          "label": "HAND BRAKE",
+          "size": "m",
+          "color": "#c8402b"
+        }
+      ],
+      "right": [
+        {
+          "type": "button",
+          "id": "lt",
+          "label": "BRAKE",
+          "size": "m",
+          "color": "plain"
+        },
+        {
+          "type": "button",
+          "id": "rt",
+          "label": "GAS",
+          "size": "m",
+          "color": "accent"
+        }
+      ]
+    },
+    "theme": {
+      "background": "#2a2e33",
+      "ink": "#f6f2e7",
+      "surface": "#30353c",
+      "accent": "#ffc21a",
+      "accentText": "#1b1b1b",
+      "pressed": "#3f9a2a",
+      "good": "#6fd34a",
+      "wait": "#ffc21a",
+      "bad": "#ff5a4f"
+    }
+  }
 }
