@@ -90,6 +90,10 @@ export function systemsHit(
   if (cause === 'gun' && zone === 'rear' && s.leak && Math.random() < P.fireLeakGun) startFire(car, 1);
 }
 
+// What a fire has burnt but not yet dealt. It is dealt a point at a time, so a fire does the same
+// damage at any frame rate (damageCar drops amounts too small to count, as a frame's share would be).
+const scorched = new WeakMap<Car, number>();
+
 // Every frame: fuel use, fire, and how broken parts change the handling.
 export function updateSystems(car: Car, dt: number, fireDamage: (car: Car, amount: number) => void) {
   const s = car.sys,
@@ -110,6 +114,9 @@ export function updateSystems(car: Car, dt: number, fireDamage: (car: Car, amoun
       s.fire = 0; // it burns itself out
       s.fireAge = 0;
       s.fireT = 0;
+      const rest = scorched.get(car) ?? 0;
+      scorched.delete(car);
+      if (rest > 0) fireDamage(car, rest);
     }
     if (s.fire) {
       s.fireAge += dt;
@@ -118,7 +125,9 @@ export function updateSystems(car: Car, dt: number, fireDamage: (car: Car, amoun
         s.fireAge = 0;
       } // it spreads (faster from a leaking tank) until it burns out
       s.engine = Math.max(0, s.engine - S.fire.engine * s.fire * dt);
-      fireDamage(car, S.fire.chassis * s.fire * dt);
+      const due = (scorched.get(car) ?? 0) + S.fire.chassis * s.fire * dt;
+      scorched.set(car, due >= 1 ? 0 : due);
+      if (due >= 1) fireDamage(car, due);
     }
   }
   // tyre wear from sliding, and rims grinding down on flats
