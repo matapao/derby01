@@ -29,7 +29,7 @@ import { addDebris } from './fx.ts';
 import { crackFromKnock } from './paint.ts';
 import { damageRadar } from './radar.ts';
 import { POINTS, award, burnCrash, scoreDamage } from './score.ts';
-import { breakAxle, loseWheel, systemsHit, wearTire } from './mechanic.ts';
+import { breakAxle, loseWheel, systemsHit, wearTire } from './systems.ts';
 import { checkRoundEnd } from './round.ts';
 import { crashFx, knockFx, wreckFx } from './sharedfx.ts';
 import { D } from './data.ts';

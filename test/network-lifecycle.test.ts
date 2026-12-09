@@ -111,28 +111,17 @@ test('a revision that finishes loading after session replacement cannot redraw t
   await completed;
   assert.equal(redraws, 0);
 });
-test('player commands flush fuel before consuming the can and cannot resend old deltas', () => {
+test('player commands carry the index of the player on this screen', () => {
   const sent: IndexedRequest[] = [],
     commands = createPlayerCommands((request) => sent.push(request));
   const player = { localIndex: 2 };
-  commands.pourInto(player, 4);
-  commands.pourInto(player, 8);
-  commands.pourInto(player, -10);
-  commands.pourInto(player, NaN);
-  commands.pourInto(player, Infinity);
-  commands.askFix(player, { id: 'fuel' });
-  commands.sendPour(player);
-  assert.deepEqual(sent, [
-    { i: 2, a: 'pour', d: 12, spill: true },
-    { i: 2, a: 'fix', task: 'fuel' },
-  ]);
   commands.ask(player, { a: 'switch', to: 1 });
-  commands.ask(player, { a: 'switch', to: 3 });
-  commands.ask(player, { a: 'switch', to: 2 });
-  assert.deepEqual(sent.slice(2), [
+  commands.ask(player, { a: 'unjam' });
+  commands.ask({}, { a: 'switch', to: 2 });
+  assert.deepEqual(sent, [
     { i: 2, a: 'switch', to: 1 },
-    { i: 2, a: 'switch', to: 3 },
-    { i: 2, a: 'switch', to: 2 },
+    { i: 2, a: 'unjam' },
+    { i: 0, a: 'switch', to: 2 },
   ]);
 });
 test('composition bindings fail before boot and cannot be silently replaced', () => {

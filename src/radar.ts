@@ -21,7 +21,7 @@ import {} from './data.ts';
 //  Roof radar: a little rotating antenna on every car. It feeds the radar screen of everyone
 //  in that car: cars show up as blips when the sweep passes them, then fade until the next pass.
 //  Paintballs and hard knocks damage it (the screen stutters and fills with static);
-//  knocked off, the screen goes dark until the mechanic fixes it.
+//  knocked off, the screen goes dark for the rest of the round.
 // =====================================================================
 // A paintball or a knock. Knocked off when it runs out.
 export function damageRadar(car: Car, amount: number, source: Car | null = null) {
@@ -121,7 +121,7 @@ export function rayRadar(o: THREE.Vector3, d: THREE.Vector3, car: Car, maxT: num
 }
 
 // ---------------------------------------------------------------------
-//  The radar screen (bottom right of every view except the mechanic's).
+//  The radar screen (bottom right of every view).
 //  Centred on the car, its nose pointing up. The sweep turns with the antenna on the roof.
 // ---------------------------------------------------------------------
 const RADAR_MAP: {

@@ -45,10 +45,8 @@ export function decodeSetup(value: unknown, rules: SetupRules): Setup | null {
         typeof car['kit'] === 'string' && rules.isKit(car['kit'])
           ? car['kit']
           : rules.defaultKits[team % rules.defaultKits.length]!,
-      seats:
-        Array.isArray(car['seats']) && car['seats'].length === 4
-          ? car['seats'].map((entry, si) => (si === 0 ? seat(entry) : 'bot'))
-          : ['bot', 'bot', 'bot', 'bot'],
+      // one person per car, in the driver's seat (a setup saved with a mechanic's seat keeps its driver)
+      seats: [Array.isArray(car['seats']) ? seat(car['seats'][0]) : 'bot', 'bot', 'bot'],
     };
   });
   return {

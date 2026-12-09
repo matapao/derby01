@@ -24,26 +24,14 @@ export interface ControlFrame {
   fire: boolean;
   zoom: boolean;
   switchP: boolean;
-  seatTo?: 1 | 2 | 3 | null;
+  seatTo?: 1 | 2 | null;
   camP: boolean;
-  x: number;
-  y: number;
-  tap: Direction | null;
-  a: boolean;
-  aP: boolean;
-  bP: boolean;
-  wheel: number;
-  mdx: number;
-  mdy: number;
-  pick: string | null;
 }
 /** Per-player fields the device adapter may read or update; independent of cameras and HUDs. */
 export interface ControlReader {
   device: string;
   seat: number;
   mouseSteer?: number;
-  flickCd?: number;
-  stickDir?: Direction | null;
 }
 export function createInputState(): InputState {
   return {

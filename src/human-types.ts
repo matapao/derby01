@@ -32,10 +32,6 @@ export interface RemoteHuman extends ParticipantState<Car> {
   frame: Controls | null;
   frameAt: number;
   switchAt?: number;
-  fixAt?: number;
-  pourAt?: number;
-  pourBank?: number;
-  spillAt?: number;
   jamSince?: number;
   cam?: never;
   hud?: never;

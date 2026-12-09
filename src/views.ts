@@ -8,22 +8,7 @@ import { gunAt, isGunSeat, gunKey } from './gameplay/guns.ts';
 import { bindHumanHud } from './hud.ts';
 import type { LocalHuman, HumanHud, HudTextKey } from './human-types.ts';
 import * as THREE from 'three';
-import {
-  $,
-  SEATS,
-  SEAT_INSIDE,
-  TEAMS,
-  TURRETS,
-  _q1,
-  _v1,
-  _v2,
-  clamp,
-  damp,
-  lerp,
-  pick,
-  rand,
-  wrapPi,
-} from './core.ts';
+import { $, SEATS, TEAMS, TURRETS, _q1, _v1, _v2, clamp, damp, lerp, pick, rand, wrapPi } from './core.ts';
 import {
   OBSTACLES,
   arenaNormal,
@@ -45,7 +30,7 @@ import { drawRadarScreen } from './radar.ts';
 import { POINTS, burnPoints } from './score.ts';
 import { _dir, raycast } from './combat.ts';
 import { aimDir, rayBox } from './gameplay/geometry.ts';
-import { carAlerts, drawJam } from './mechanic.ts';
+import { carAlerts } from './systems.ts';
 import { syncTouch } from './touch.ts';
 
 // =====================================================================
@@ -91,7 +76,6 @@ function computeLayout(n: number, W: number, H: number): { x: number; y: number;
 //  Cameras
 // =====================================================================
 const _e = new THREE.Euler(0, 0, 0, 'YXZ');
-const _qFlip = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 
 function chaseCamera(
   cam: THREE.PerspectiveCamera,
@@ -167,17 +151,6 @@ export function updateCamera(h: LocalHuman, dt: number) {
       h.camYaw = car.yaw;
       fov = 74 + h.boostFov;
     }
-  } else if (h.seat === 3) {
-    // the mechanic rides up front in the passenger seat, looking out through the windshield
-    const car = h.car,
-      e = requireValue(SEATS[3]).eye ?? requireValue(SEAT_INSIDE[3]);
-    car.body.updateWorldMatrix(true, false);
-    cam.position
-      .set(requireValue(e[0]), requireValue(e[1]), requireValue(e[2]))
-      .applyMatrix4(car.body.matrixWorld);
-    car.body.getWorldQuaternion(cam.quaternion).multiply(_qFlip);
-    h.camYaw = car.yaw;
-    fov = 76;
   } else {
     // the turret camera, seen through the gunner's goggles: just over the shoulder of the little turret
     const car = h.car,
@@ -221,7 +194,7 @@ export function updateAimPoints() {
 }
 
 // =====================================================================
-//  HUD (DOM overlay per viewport; the mechanic also gets a canvas)
+//  HUD (DOM overlay per viewport)
 // =====================================================================
 const HINTS = {
   kbm: ['W A S D drive · Mouse aim · Click fire · Space handbrake · Shift nitro', 'Mouse aim · Click fire'],
@@ -252,7 +225,6 @@ export function buildHud() {
     el.className = h.device === 'touch' ? 'vp touch' : 'vp'; // (touch: the HUD makes room for the thumbs)
     el.innerHTML = `
       <canvas class="vp-paint"></canvas>
-      <canvas class="vp-canvas"></canvas>
       <div class="vp-tag"><span class="pn"></span><span class="role"></span></div>
       <div class="cross"></div><div class="hitmark"></div><div class="dmgflash"></div>
       <div class="vp-msg"></div><div class="lockhint hidden">Click to aim with the mouse</div>
@@ -319,14 +291,9 @@ export function updateHud(dt: number) {
     if (!u) continue;
     const car = h.car;
     const dead = h.dead || !car.alive;
-    const mech = false;
     if (u.last.team !== car.team) {
       u.last.team = car.team;
       u.el.style.setProperty('--team', requireValue(TEAMS[car.team]).ui);
-    }
-    if (u.last.mech !== mech) {
-      u.last.mech = mech;
-      u.el.classList.toggle('mech', mech);
     }
     // the gunners sit in the back with goggles on, watching the camera on their turret
     const camFeed = !dead && isGunSeat(h.seat);
@@ -346,12 +313,6 @@ export function updateHud(dt: number) {
       );
     }
     const g = isGunSeat(h.seat) ? gunAt(car, h.seat) : h.seat === 0 ? gunAt(car, 1) : null;
-    const jam = false;
-    if (u.last.jam !== jam) {
-      u.last.jam = jam;
-      u.el.classList.toggle('jam', jam);
-      if (!jam) drawJam(h);
-    }
     setText(u, 'role', u.role, dead ? 'WRECKED' : requireValue(SEATS[h.seat]).role);
     setText(u, 'car', u.carname, `CAR #${car.num} · CHASSIS`);
     setText(u, 'hp', u.hpnum, `${Math.ceil(car.hp)}`);
@@ -368,7 +329,7 @@ export function updateHud(dt: number) {
     let big = '',
       small = '',
       meter = -1;
-    if (dead || mech) {
+    if (dead) {
       /* nothing */
     } else if (h.seat === 0) {
       big = g?.jam
@@ -433,7 +394,7 @@ export function updateHud(dt: number) {
       document.pointerLockElement !== renderer.domElement;
     u.lock.classList.toggle('hidden', !lockNeeded);
     h.hintT = Math.max(0, (h.hintT ?? 8) - dt);
-    setText(u, 'hint', u.hint, dead || mech ? '' : hintFor(h));
+    setText(u, 'hint', u.hint, dead ? '' : hintFor(h));
     u.hint.style.opacity = h.hintT > 0 ? '1' : '0';
     drawPaintOverlay(h);
     if (radar) drawRadarScreen(h);

@@ -788,32 +788,11 @@
           2px 2px 0 #000;
         transition: opacity 0.6s steps(4);
       }
-      .vp-canvas {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        display: none;
-      }
       .vp-paint {
         position: absolute;
         inset: 0;
         width: 100%;
         height: 100%;
-      }
-      .vp.mech .vp-canvas,
-      .vp.jam .vp-canvas {
-        display: block;
-      }
-      .vp.jam .vp-info {
-        display: none;
-      } /* the jam panel says it all */
-      .vp.mech .vp-info,
-      .vp.mech .vp-hint,
-      .vp.mech .vp-status,
-      .vp.mech .vp-hp,
-      .vp.mech .vp-map {
-        display: none;
       }
       .vp-map {
         position: absolute;
@@ -1300,8 +1279,7 @@
         margin: 0;
       }
       /* the buttons: flat bevelled boxes, see-through with a screen-door dither; pressed, they light up and sink */
-      #touch .tb,
-      .t-dpad b {
+      #touch .tb {
         place-items: center;
         padding: 0 4px;
         border: 3px solid;
@@ -1317,8 +1295,7 @@
         text-shadow: 2px 2px 0 #000;
         touch-action: none;
       }
-      #touch .tb.on,
-      .t-dpad b.on {
+      #touch .tb.on {
         background: var(--hot);
         color: var(--hot-ink);
         border-color: var(--lo) var(--hi) var(--hi) var(--lo);
@@ -1459,97 +1436,6 @@
         bottom: calc(var(--sb) + 28px + var(--tu) * 2);
         width: calc(var(--tu) * 1.4);
         height: calc(var(--tu) * 0.9);
-      }
-      /* the arrows: a jammed gun, and the mechanic's jobs that go by directions */
-      #touch[data-arrows] .t-dpad {
-        display: grid;
-      }
-      #touch .t-dpad {
-        left: calc(var(--sl) + 14px);
-        bottom: calc(var(--sb) + 14px);
-        grid-template: repeat(3, calc(var(--tu) * 1.02)) / repeat(3, calc(var(--tu) * 1.02));
-      }
-      .t-dpad b {
-        display: grid;
-      }
-      .t-dpad b::before {
-        content: '';
-        width: 40%;
-        height: 34%;
-        background: currentColor;
-        clip-path: polygon(50% 0, 100% 100%, 0 100%);
-        filter: drop-shadow(2px 2px 0 #000);
-      }
-      .t-dpad b.on::before {
-        filter: none;
-      }
-      .t-dpad [data-dir='up'] {
-        grid-area: 1 / 2;
-      }
-      .t-dpad [data-dir='left'] {
-        grid-area: 2 / 1;
-      }
-      .t-dpad [data-dir='left']::before {
-        rotate: -90deg;
-      }
-      .t-dpad [data-dir='right'] {
-        grid-area: 2 / 3;
-      }
-      .t-dpad [data-dir='right']::before {
-        rotate: 90deg;
-      }
-      .t-dpad [data-dir='down'] {
-        grid-area: 3 / 2;
-      }
-      .t-dpad [data-dir='down']::before {
-        rotate: 180deg;
-      }
-      /* the mechanic plays on the job screen (touch.ts puts these over it): it lights up while it's touched */
-      #touch[data-seat='mech'] .t-jobs {
-        display: block;
-        pointer-events: none;
-      }
-      #touch .t-jobs.on {
-        box-shadow:
-          0 0 0 3px var(--hot),
-          0 0 0 5px #000;
-      }
-      #touch[data-seat='mech']:not([data-job='list']) .t-drop {
-        display: grid;
-      }
-      #touch .t-drop {
-        width: calc(var(--tu) * 1.6);
-        height: calc(var(--tu) * 0.8);
-        translate: -100% -100%;
-        font-size: 14px;
-      }
-      /* a phone held upright is too narrow for the dash */
-      #touch .t-turn {
-        left: 50%;
-        top: 50%;
-        translate: -50% -50%;
-        width: min(86%, 320px);
-        padding: 16px;
-        text-align: center;
-        pointer-events: none;
-        background: var(--panel);
-        border: 2px solid;
-        border-color: var(--hi) var(--lo) var(--lo) var(--hi);
-        font: 400 20px/1.15 var(--display);
-        color: var(--hot);
-        text-shadow: 2px 2px 0 #000;
-      }
-      #touch .t-turn small {
-        display: block;
-        margin-top: 8px;
-        font: 700 16px var(--ui);
-        color: var(--ink);
-        text-shadow: 1px 1px 0 #000;
-      }
-      @media (orientation: portrait) and (max-width: 600px) {
-        #touch[data-seat='mech'] .t-turn {
-          display: block;
-        }
       }
 
       /* The HUD of whoever plays by touch makes room for the thumbs: the radar up top, the read-outs between them. */
@@ -2040,10 +1926,6 @@
     <!-- Touch controls (src/touch.ts): laid out for the seat of whoever plays by touch, over their view -->
     <div id="touch" hidden>
       <div class="t-steer" aria-hidden="true"><i></i></div>
-      <div class="t-dpad" aria-hidden="true">
-        <b data-dir="up"></b><b data-dir="left"></b><b data-dir="right"></b><b data-dir="down"></b>
-      </div>
-      <div class="t-jobs" aria-hidden="true"></div>
       <button type="button" tabindex="-1" class="tb t-pause" data-touch="pause" aria-label="Pause"></button>
       <button type="button" tabindex="-1" class="tb t-seat" data-touch="seat">Seat</button>
       <button type="button" tabindex="-1" class="tb t-cam" data-touch="cam" aria-label="Camera">Cam</button>
@@ -2053,8 +1935,6 @@
       <button type="button" tabindex="-1" class="tb t-gas big" data-pedal="gas">Gas</button>
       <button type="button" tabindex="-1" class="tb t-zoom" data-touch="zoom">Zoom</button>
       <button type="button" tabindex="-1" class="tb t-fire big" data-touch="fire">Fire</button>
-      <button type="button" tabindex="-1" class="tb t-drop" data-touch="drop">✕ Drop</button>
-      <p class="t-turn">Turn your phone sideways<small>The dash needs the room</small></p>
     </div>
 
     <script type="module" src="main.js"></script>

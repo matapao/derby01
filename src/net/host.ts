@@ -1,5 +1,5 @@
 import { requireValue } from '../required-fields.ts';
-import { currentCompetitionSummary, recordCompetitionFuel } from '../competition.ts';
+import { currentCompetitionSummary } from '../competition.ts';
 import { gunAt, isGunSeat } from '../gameplay/guns.ts';
 import { crew, sendCrew, resetCrew } from './crew.ts';
 import * as THREE from 'three';
@@ -11,8 +11,6 @@ import { gunMuzzle } from '../combat.ts';
 import { aimDir } from '../gameplay/geometry.ts';
 import { clampGunToArc, defaultGunYaw, makeBot, switchSeat } from '../control.ts';
 import { DEFAULT_KITS, KIT_NAMES } from '../kit-data.ts';
-import { applyFix, mechTasks, startFire } from '../mechanic.ts';
-import { CAN_FUEL } from '../mechanic-data.ts';
 import { OBSTACLES } from '../world.ts';
 import { lifecycle } from '../lifecycle.ts';
 import { carDetail } from './detail.ts';
@@ -23,7 +21,6 @@ import {
   PROTOCOL,
   SNAPS_PER_SECOND,
   asInt,
-  asNumber,
   asObject,
   asSeatTaker,
   parseJson,
@@ -50,7 +47,7 @@ import type { Setup } from '../setup.ts';
  * The host's side: this screen runs the game for the room. Players who join get a seat (a bot's),
  * their controls drive their seats, and everyone gets what they need to draw the game: the round,
  * who sits where, snapshots of the cars, each car's detail when it changes, and the effects.
- * Everything a player sends is checked: only their own seats, values in range, jobs that exist.
+ * Everything a player sends is checked: only their own seats, values in range.
  */
 
 const ALL = 0; // the net module's ALL: every other member
@@ -261,17 +258,12 @@ function askAllowed(from: number, now: number): boolean {
   return true;
 }
 
-/** The largest ask, and how fast a person can really do things: a job, clearing a jam, changing seat, a spill. */
+/** The largest ask, and how fast a person can really do things: clearing a jam, changing seat. */
 const ASK_MAX = 512,
-  JOB_MS = 1500,
   UNJAM_MS = 600,
-  SWITCH_MS = 400,
-  SPILL_MS = 1500;
-/** The can pours this fast; a few frames' worth can be banked between asks. */
-const POUR_RATE = 38,
-  POUR_BANK = 10;
+  SWITCH_MS = 400;
 
-/** A player asks for something only the host can do: change seat, finish a job, pour, clear a jam. */
+/** A player asks for something only the host can do: change seat, clear a jam. */
 export function hostAsk(from: number, r: ZN.Reader): void {
   const now = performance.now();
   if (!askAllowed(from, now) || r.left() > ASK_MAX) return; // charged first, and never read when too big
@@ -285,49 +277,11 @@ export function hostAsk(from: number, r: ZN.Reader): void {
   if (!h || !h.car || !h.car.alive || !RUNNING.has(G.state)) return;
   const car = h.car;
   if (a['a'] === 'switch') {
-    const to = a['to'] === 1 || a['to'] === 2 || a['to'] === 3 ? a['to'] : undefined;
+    const to = a['to'] === 1 || a['to'] === 2 ? a['to'] : undefined;
     if (to !== undefined && (h.seat === 0 || h.seat === to)) return;
     if (now - (h.switchAt ?? -1e9) < SWITCH_MS) return;
     h.switchAt = now;
-    // leaving a pour half-done still uses the can up, as it does on the host's own screen
-    if (h.seat === 3 && (h.poured ?? 0) > 0 && car.stock.fuel > 0) {
-      car.stock.fuel--;
-      h.poured = 0;
-    }
     switchSeat(h, to); // tells everyone
-  } else if (a['a'] === 'fix' && h.seat === 3 && typeof a['task'] === 'string') {
-    if (now - (h.fixAt ?? -1e9) < JOB_MS) return; // nobody finishes a job faster than that
-    // the job must still be there, and doable: the mechanic's screen worked it out from the same state.
-    // A tank that has been poured full isn't a job any more, but the can is still used up.
-    const task =
-      mechTasks(car).find((t: { id: string; need?: string }) => t.id === a['task'] && !t.need) ??
-      (a['task'] === 'fuel' && car.stock.fuel > 0 && (h.poured ?? 0) > 0
-        ? { id: 'fuel', kind: 'fuel' as const, label: 'Refuel', urg: 0 }
-        : null);
-    if (task && applyFix(car, task, false)) {
-      h.fixAt = now;
-      if (task.kind === 'fuel') h.poured = 0;
-    }
-  } else if (a['a'] === 'pour' && h.seat === 3 && car.stock.fuel > 0) {
-    h.pourBank = Math.min(
-      POUR_BANK,
-      (h.pourBank ?? POUR_BANK) + ((now - (h.pourAt ?? now)) / 1000) * POUR_RATE,
-    );
-    h.pourAt = now;
-    const d = Math.min(asNumber(a['d'], 0, CAN_FUEL, 0), h.pourBank, CAN_FUEL - (h.poured ?? 0));
-    if (d > 0) {
-      h.pourBank -= d;
-      const beforeFuel = car.sys.fuel;
-      car.sys.fuel = Math.min(100, car.sys.fuel + d);
-      recordCompetitionFuel(car, car.sys.fuel - beforeFuel);
-      h.poured = (h.poured ?? 0) + d;
-    }
-    // a spill needs a tank that's nearly full, and not another straight away
-    if (a['spill'] === true && car.sys.fuel >= 85 && now - (h.spillAt ?? -1e9) >= SPILL_MS) {
-      h.spillAt = now;
-      car.sys.fuel = Math.min(car.sys.fuel, 90);
-      if (Math.random() < 0.15) startFire(car, 1);
-    }
   } else if (a['a'] === 'unjam' && (h.seat === 0 || isGunSeat(h.seat))) {
     const gunSeat = h.seat === 0 ? (h.frame?.zoom ? 2 : 1) : h.seat;
     const g = gunAt(car, gunSeat);
@@ -541,7 +495,7 @@ function takeOverSetup(pub: Record<string, unknown>): Setup | null {
       return {
         team: ci,
         kit,
-        seats: [0, 1, 2, 3].map((si) => {
+        seats: [0, 1, 2].map((si) => {
           if (si > 0) return 'bot';
           const t = asSeatTaker(seats[si]);
           if (t === 'bot' || t === 'empty') return 'bot';

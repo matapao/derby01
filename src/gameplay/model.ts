@@ -50,12 +50,6 @@ export interface HandlingModifiers {
   bias: number;
   wobble: number;
 }
-export interface Stock {
-  fuel: number;
-  tyres: number;
-  bumpers: number;
-  glass: number;
-}
 export interface GunState {
   yaw: number;
   pitch: number;
@@ -89,7 +83,6 @@ export interface VehicleState extends Pose {
   ctrl: DriveControls;
   sys: CarSystems;
   mods: HandlingModifiers;
-  stock: Stock;
   gun: [null, GunState, GunState, null];
   burn?: BurnState;
   lastHitBy: VehicleState | null;

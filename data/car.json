@@ -4,8 +4,7 @@
   "seats": {
     "driver": { "label": "Driver", "role": "DRIVER" },
     "hood": { "label": "Rear left · hood gun", "role": "HOOD GUNNER" },
-    "trunk": { "label": "Rear right · trunk gun", "role": "TRUNK GUNNER" },
-    "mechanic": { "label": "Mechanic · front seat", "role": "MECHANIC" }
+    "trunk": { "label": "Rear right · trunk gun", "role": "TRUNK GUNNER" }
   },
   "turrets": {
     "hood": { "facing": 0, "arc": 0.42, "pitchMin": -0.1, "pitchMax": 0.22 },

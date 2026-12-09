@@ -14,13 +14,10 @@ export function bindHumanHud(root: HTMLElement): HumanHud {
     if (!context) throw new Error(`HUD ${selector} requires a 2D context`);
     return { element: found, context };
   }
-  const display = canvas('.vp-canvas'),
-    paint = canvas('.vp-paint'),
+  const paint = canvas('.vp-paint'),
     map = canvas('.vp-map');
   return {
     el: root,
-    canvas: display.element,
-    ctx: display.context,
     paint: paint.element,
     paintCtx: paint.context,
     map: map.element,

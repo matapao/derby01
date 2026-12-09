@@ -35,18 +35,12 @@ function readStats(value: Obj): ResultStats {
     distanceM: number(value['distanceM']),
     survivalS: number(value['survivalS']),
     longestBurnS: number(value['longestBurnS']),
-    jobs: number(value['jobs']),
-    repairs: number(value['repairs']),
-    fuel: number(value['fuel']),
-    precision: percent(value['precision']),
-    precisionAttempts: number(value['precisionAttempts']),
   };
-  for (const count of [result.shots, result.hits, result.jobs, result.precisionAttempts])
+  for (const count of [result.shots, result.hits])
     if (!Number.isInteger(count)) throw new Error('Invalid report count');
   if (
     result.hits > result.shots ||
-    result.accuracy !== (result.shots ? rounded((result.hits / result.shots) * 100) : null) ||
-    (!result.precisionAttempts && result.precision !== null)
+    result.accuracy !== (result.shots ? rounded((result.hits / result.shots) * 100) : null)
   )
     throw new Error('Inconsistent report stats');
   return result;
@@ -72,17 +66,6 @@ export function decodeRoundSummary(value: unknown): RoundSummary | null {
         team: team(row['team']),
         ...readStats(row),
       })),
-      mechanics: list(data['mechanics'], 8, (row) => ({
-        team: team(row['team']),
-        name: text(row['name']),
-        jobs: number(row['jobs']),
-        repairs: number(row['repairs']),
-        fuel: number(row['fuel']),
-        precision: percent(row['precision']),
-        precisionAttempts: number(row['precisionAttempts']),
-        points: number(row['points']),
-        totalPoints: number(row['totalPoints']),
-      })),
       constructors: list(data['constructors'], 32, (row) => ({
         name: text(row['name']),
         points: number(row['points']),
@@ -94,10 +77,7 @@ export function decodeRoundSummary(value: unknown): RoundSummary | null {
     if (
       result.teams.length < 2 ||
       ids.size !== result.teams.length ||
-      result.players.some((row) => !ids.has(row.team)) ||
-      result.mechanics.length !== result.teams.length ||
-      result.mechanics.some((row) => !ids.has(row.team)) ||
-      new Set(result.mechanics.map((row) => row.team)).size !== ids.size
+      result.players.some((row) => !ids.has(row.team))
     )
       return null;
     return result;

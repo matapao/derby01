@@ -7,7 +7,6 @@ import { launchChrome, type Chrome, type Page } from '@zirbel/engineering/browse
 import { memberLinks, withQuery } from './links.ts';
 import { skipFirstRunGuide } from './onboarding.ts';
 import { BODY_PANELS, type BodyworkState } from '../../src/gameplay/body-damage.ts';
-import type { Direction } from '../../src/gameplay/input.ts';
 
 // node test/live/body-damage.ts <link A> <link B>: two members of one space on a host that serves
 // dist/zirbel/derby01 with the net module (see links.ts).
@@ -126,183 +125,6 @@ async function assertPanelMotion(page: Page, car: number, label: string): Promis
       `${label} loose ${name} visibly moves`,
     );
   }
-}
-
-const MECHANIC = 'derby.G.humans[0].mech';
-const directionKeys: Record<Direction, readonly [string, string, number]> = {
-  up: ['KeyW', 'w', 87],
-  down: ['KeyS', 's', 83],
-  left: ['KeyA', 'a', 65],
-  right: ['KeyD', 'd', 68],
-};
-
-async function startPanelJob(page: Page, name: string): Promise<void> {
-  await wait(
-    page,
-    `${MECHANIC}?.tasks?.some(task => task.kind === 'panel' && task.name === ${JSON.stringify(name)})`,
-  );
-  for (let attempts = 0; attempts < 40; attempts++) {
-    const selection = await page.evaluate<{ wanted: number; selected: number; ids: string[] }>(`(() => {
-      const m = ${MECHANIC}; return { wanted: m.tasks.findIndex(task => task.kind === 'panel' && task.name === ${JSON.stringify(name)}),
-        selected: m.tasks.findIndex(task => task.id === m.sel), ids: m.tasks.map(task => task.id) };
-    })()`);
-    assert(selection.wanted >= 0);
-    if (selection.selected === selection.wanted) {
-      await press(page, 'Space', ' ', 32, `${MECHANIC}.game?.task.name === ${JSON.stringify(name)}`);
-      assert.equal(await page.evaluate(`${MECHANIC}.game.type`), 'nuts');
-      return;
-    }
-    const down = selection.selected < selection.wanted;
-    const next = selection.ids[Math.max(0, selection.selected) + (down ? 1 : -1)];
-    assert(next);
-    await press(
-      page,
-      down ? 'KeyS' : 'KeyW',
-      down ? 's' : 'w',
-      down ? 83 : 87,
-      `${MECHANIC}.sel === ${JSON.stringify(next)}`,
-    );
-  }
-  assert.fail(`Could not select ${name} tightening job`);
-}
-
-async function finishPanelJob(page: Page, beforeFinalTap?: () => Promise<void>): Promise<void> {
-  const sequence = await page.evaluate<Direction[]>(`${MECHANIC}.game.seq`);
-  for (const [index, direction] of sequence.entries()) {
-    const [code, key, number] = directionKeys[direction];
-    await press(page, code, key, number, `${MECHANIC}.game.i === ${index + 1}`);
-  }
-  const taps = await page.evaluate<number>(`${MECHANIC}.game.taps`);
-  for (let tap = 1; tap <= taps; tap++) {
-    if (tap === taps && beforeFinalTap) {
-      await wait(page, `${MECHANIC}.game.elapsed >= ${MECHANIC}.game.minTime`);
-      await beforeFinalTap();
-    }
-    await press(page, 'Space', ' ', 32, `!${MECHANIC}.game || ${MECHANIC}.game.mash >= ${tap}`);
-  }
-  await wait(page, `!${MECHANIC}.game`);
-}
-
-async function mechanicRepairs(host: Page, replica: Page): Promise<void> {
-  const car = await replica.evaluate<number>('derby.G.humans[0].car.idx');
-  const crew = await host.evaluate<string>(`derby.data.teams.teams[derby.G.cars[${car}].team].name`);
-  for (
-    let switches = 0;
-    switches < 4 && (await replica.evaluate<number>('derby.G.humans[0].seat')) !== 3;
-    switches++
-  ) {
-    const seat = await replica.evaluate<number>('derby.G.humans[0].seat');
-    await press(replica, 'KeyC', 'c', 67, `derby.G.humans[0].seat !== ${seat}`);
-    await freeze(host);
-    // Seat commands have a real 400 ms host cooldown; a simulated half-second respects it under load too.
-    const time = await host.evaluate<number>('derby.G.time');
-    await wait(host, `derby.G.time >= ${time + 0.5}`);
-  }
-  assert.equal(await replica.evaluate('derby.G.humans[0].seat'), 3);
-  const closed = await panelMotion(host, car);
-  await host.evaluate(`(() => {
-    const c = derby.G.cars[${car}];
-    derby.hitCar(c,20,null,'lf','crash',{x:.95,y:.5,z:.5},8);
-    derby.hitCar(c,20,null,'front','crash',{x:0,y:.5,z:2},8);
-    derby.hitCar(c,20,null,'rear','crash',{x:0,y:.5,z:-2},8);
-  })()`);
-  for (const name of ['L_Door_Front', 'car_hood']) {
-    await startPanelJob(replica, name);
-    if (name === 'L_Door_Front') {
-      await replica.send('Emulation.setDeviceMetricsOverride', {
-        width: 1280,
-        height: 720,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
-      await replica.evaluate(
-        'new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
-      );
-      await replica.screenshot(join(OUTPUT, 'derby-body-tighten-minigame.png'));
-    }
-    if (name === 'L_Door_Front') {
-      await finishPanelJob(replica, async () => {
-        await host.evaluate(`(() => {
-          const mechanic = derby.G.remotes.find(human => human.car.idx === ${car} && human.seat === 3);
-          if (!mechanic) throw new Error('Missing authoritative remote mechanic');
-          mechanic.fixAt = performance.now();
-        })()`);
-      });
-      await wait(replica, `!!${MECHANIC}.pending`);
-      assert.notEqual(
-        await replica.evaluate(`${MECHANIC}.msg`),
-        'FIXED!',
-        'client does not announce a rejected repair as fixed',
-      );
-      assert.notEqual(
-        (await host.evaluate<Inventory>(inventory(car))).bodywork.L_Door_Front.looseSince,
-        null,
-        'first completion remains rejected by host cooldown',
-      );
-      await replica.screenshot(join(OUTPUT, 'derby-body-tighten-waiting.png'));
-      await wait(replica, `!${MECHANIC}.pending && ${MECHANIC}.msg === 'FIXED!'`);
-    } else await finishPanelJob(replica);
-    await wait(host, `derby.G.cars[${car}].bodywork[${JSON.stringify(name)}].looseSince === null`);
-    await wait(replica, `derby.G.cars[${car}].bodywork[${JSON.stringify(name)}].looseSince === null`);
-    const repaired = await host.evaluate<Inventory>(inventory(car));
-    assert.equal(repaired.bodywork[name === 'car_hood' ? 'car_hood' : 'L_Door_Front'].wear, 0);
-    assert(repaired.panels.includes(name));
-  }
-  const time = await host.evaluate<number>('derby.G.time');
-  await wait(host, `derby.G.time >= ${time + 2}`);
-  const settled = await panelMotion(host, car);
-  const replicaSettled = await panelMotion(replica, car);
-  for (const [index, rest] of closed.entries()) {
-    assert(
-      settled[index]?.every((value, component) => Math.abs(value - (rest[component] ?? value)) < 0.0001),
-      'repaired panel closes to original pose',
-    );
-    assert(
-      replicaSettled[index]?.every(
-        (value, component) => Math.abs(value - (rest[component] ?? value)) < 0.0001,
-      ),
-      'replica repaired panel closes',
-    );
-  }
-  const settledTime = await host.evaluate<number>('derby.G.time');
-  await wait(host, `derby.G.time >= ${settledTime + 0.25}`);
-  const later = await panelMotion(host, car);
-  for (const [index, rest] of settled.entries())
-    assert(
-      later[index]?.every((value, component) => Math.abs(value - (rest[component] ?? value)) < 0.000001),
-      'tightened panel remains still',
-    );
-  await picture(host, car, join(OUTPUT, 'derby-body-tighten-repaired.png'));
-  await startPanelJob(replica, 'trunk');
-  await host.evaluate(`derby.hitCar(derby.G.cars[${car}],20,null,'rear','crash',{x:0,y:.5,z:-2},8)`);
-  await wait(replica, `!derby.G.cars[${car}].parts.trunk && !${MECHANIC}.game`);
-  assert.equal(
-    await replica.evaluate(
-      `derby.mechTasks(derby.G.humans[0].car).some(task => task.kind === 'panel' && task.name === 'trunk')`,
-    ),
-    false,
-  );
-  // A leftover completion tap can start another task, but cannot complete the vanished panel job.
-  await press(replica, 'Space', ' ', 32, `${MECHANIC}.game?.task.kind !== 'panel'`);
-  assert.equal(await host.evaluate(`!!derby.G.cars[${car}].parts.trunk`), false);
-  await host.evaluate(
-    `for (const c of derby.G.cars) if(c.idx !== ${car} && c.alive) derby.damageCar(c,1000,null,'crash')`,
-  );
-  await wait(host, "derby.G.state === 'over'");
-  for (const page of [host, replica]) {
-    await page.click('#statsBtn');
-    await wait(page, "document.querySelector('.competition-dialog[open] table')");
-    const row = await page.evaluate<string[]>(`(() => {
-      const table = [...document.querySelectorAll('.competition-dialog table')].find(table => [...table.querySelectorAll('th')].some(th => th.textContent === 'Championship pts'));
-      return [...table.querySelectorAll('tbody tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent)).find(row => row[0] === ${JSON.stringify(crew)});
-    })()`);
-    assert.equal(row[1], '2', 'only the two completed panel jobs count, with no stale or duplicate award');
-    assert.equal(row[6], '20', 'two successful tightening jobs earn twenty mechanic championship points');
-    await page.click('.competition-dialog header button');
-  }
-  console.log(
-    'PASS: replica keyboard tightening, rejected first completion waits/retries for host confirmation, closed panels, cancelled detached job, exactly two jobs and twenty championship points',
-  );
 }
 
 try {
@@ -433,7 +255,6 @@ try {
   console.log(
     'PASS: setup, seat, pause/resume, Older laptop budget, six loose panels, host/replica hinge motion, later detachment, anchored turret and wheel detail',
   );
-  await mechanicRepairs(A, B);
   await A.flushConsole();
   assert.deepEqual(
     A.console.filter((line) => /^error|exception|TypeError|ReferenceError|derby01:/i.test(line)),

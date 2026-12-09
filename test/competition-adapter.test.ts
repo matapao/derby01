@@ -8,7 +8,6 @@ import {
   finishCompetition,
   recordCompetitionHit,
   recordCompetitionShot,
-  recordCompetitionRepair,
   resetCompetition,
   subscribeCompetition,
   updateCompetition,
@@ -63,7 +62,6 @@ test('competition adapter preserves shot identity, retains the last round and ke
         { kind: 'human', h: { remote: false, id: team, name: `Private ${team}`, tag: `P${team}` } },
         null,
         null,
-        null,
       ],
     }) as unknown as Car;
   const car = makeCar(0);
@@ -83,7 +81,6 @@ test('competition adapter preserves shot identity, retains the last round and ke
   try {
     beginCompetition();
     G.state = 'playing';
-    recordCompetitionRepair(car, 20);
     const projectile = {};
     recordCompetitionShot(car, 0, projectile);
     car.occ[0] = null;
@@ -117,10 +114,6 @@ test('competition adapter preserves shot identity, retains the last round and ke
     const received = {
       ...summary,
       round: 2,
-      mechanics: summary.mechanics.map((standing) => ({
-        ...standing,
-        totalPoints: standing.team === 0 ? 100 : 0,
-      })),
       constructors: summary.constructors.map((standing) => ({
         ...standing,
         rounds: 2,
@@ -135,12 +128,15 @@ test('competition adapter preserves shot identity, retains the last round and ke
     G.state = 'countdown';
     beginCompetition();
     G.state = 'playing';
-    recordCompetitionRepair(car, 20);
     G.state = 'over';
     const migrated = finishCompetition();
     assert.ok(migrated);
-    assert.equal(migrated.mechanics[0]?.totalPoints, 112);
     assert.equal(migrated.constructors[0]?.rounds, 3);
+    assert.equal(
+      migrated.constructors.find((standing) => standing.name === summary.constructors[0]?.name)?.points,
+      2 * (summary.constructors[0]?.points ?? 0) + 42,
+      'the received standings carry on, and round 3 scores as round 1 did',
+    );
     assert.deepEqual(emitted, []);
     assert.deepEqual(saved, []);
     resetCompetition();

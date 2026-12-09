@@ -177,7 +177,7 @@ export function feedBurnFx(car: Car, seconds: number, pts: number) {
   );
 }
 
-/** The notes a crew gets on its screens, by number (part of the wire format: append only). */
+/** The notes a crew gets on its screens, by number (part of the wire format: append only; the +1 spares notes are no longer sent). */
 export const NOTES = [
   ['RADAR DOWN!', '#ff5468'],
   ['+1 FUEL CAN', 'fuel'],

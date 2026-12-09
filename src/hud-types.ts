@@ -8,15 +8,11 @@ export type HudTextKey = 'camtag' | 'camdata' | 'role' | 'car' | 'hp' | 'big' | 
 interface HudCache extends Partial<Record<HudTextKey | 'chips' | 'msg', string>> {
   paintOn?: boolean;
   team?: number;
-  mech?: boolean;
   camFeed?: boolean;
-  jam?: boolean;
   burnOn?: boolean;
 }
 export interface HumanHud {
   el: HTMLElement;
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
   role: HTMLElement;
   cross: HTMLElement;
   hit: HTMLElement;

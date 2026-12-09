@@ -15,31 +15,14 @@ export interface CompetitionCounters {
   distanceM: number;
   survivalS: number;
   longestBurnS: number;
-  jobs: number;
-  repairs: number;
-  fuel: number;
-  precisionCorrect: number;
-  precisionAttempts: number;
 }
-export interface ResultStats extends Omit<CompetitionCounters, 'precisionCorrect'> {
+export interface ResultStats extends CompetitionCounters {
   points: number;
   accuracy: number | null;
-  precision: number | null;
 }
 export interface TeamResult extends TeamDefinition, ResultStats {}
 export interface PlayerResult extends PlayerRef, ResultStats {
   team: number;
-}
-export interface MechanicStanding {
-  team: number;
-  name: string;
-  jobs: number;
-  repairs: number;
-  fuel: number;
-  precision: number | null;
-  precisionAttempts: number;
-  points: number;
-  totalPoints: number;
 }
 export interface ConstructorStanding {
   name: string;
@@ -52,7 +35,6 @@ export interface RoundSummary {
   duration: number;
   teams: TeamResult[];
   players: PlayerResult[];
-  mechanics: MechanicStanding[];
   constructors: ConstructorStanding[];
 }
 export interface CompetitionSample {

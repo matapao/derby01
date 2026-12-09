@@ -2,25 +2,14 @@
  * derby01's play adapter: an agent takes a seat in a room the way a player on another screen does.
  * It runs on the host in a worker (no DOM, no three.js), reads the host's own messages (hello,
  * setup, round, crew, flow, detail, fx, snap) into a compact view of its seat, and sends the same
- * controls (ctrl, 30 a second) and asks (switch, fix, pour, unjam) a player's screen sends, so the
- * host's game needs no changes and checks the agent exactly as it checks people.
+ * controls (ctrl, 30 a second) and asks (switch, unjam) a player's screen sends, so the host's game
+ * needs no changes and checks the agent exactly as it checks people.
  *
  * Fair play: the turret turns no faster than a gamepad at full stick and its aim wanders like a
- * steady hand's; a mechanic's job takes as long as a skilled person needs for its mini-game (worked
- * out from data/mechanic.json); fuel is poured at the can's rate; a jam takes as long to clear as
- * pressing its directions does. Actions hold until replaced or until their for_ms runs out.
+ * steady hand's; a jam takes as long to clear as pressing its directions does. Actions hold until
+ * replaced or until their for_ms runs out.
  */
 import type { Connection, Reader } from '/.skalet/net.js';
-import {
-  createBodyworkState,
-  decodeBodyworkDetail,
-  listPanelRepairs,
-  panelRepairId,
-  PANEL_LABELS,
-  type BodyPanel,
-  type BodyworkState,
-  type PanelRepair,
-} from '../gameplay/body-damage.ts';
 import {
   CONTROLS_PER_SECOND,
   MSG,
@@ -53,7 +42,6 @@ import car from '../../data/car.json' with { type: 'json' };
 import generator from '../../data/generator.json' with { type: 'json' };
 import guns from '../../data/guns.json' with { type: 'json' };
 import kits from '../../data/kits.json' with { type: 'json' };
-import mechanic from '../../data/mechanic.json' with { type: 'json' };
 import pieces from '../../data/pieces.json' with { type: 'json' };
 import prefabs from '../../data/prefabs.json' with { type: 'json' };
 import rounds from '../../data/rounds.json' with { type: 'json' };
@@ -61,15 +49,15 @@ import teams from '../../data/teams.json' with { type: 'json' };
 import town from '../../data/town.json' with { type: 'json' };
 
 const LEADER = 255; // the net module's LEADER: whoever runs the game for the space now
-const SEATS = ['driver', 'hood', 'trunk', 'mechanic'] as const;
+const SEATS = ['driver', 'hood', 'trunk'] as const;
 type Seat = (typeof SEATS)[number];
 const RUNNING = new Set(['countdown', 'playing', 'over']);
 /** How fast an agent's turret turns: a gamepad at full stick (data/controls.json pad.yaw is 2.8). */
 const AIM_RATE = 3;
 /** How far an agent's aim wanders, in metres: a steady hand, a little better than a hard bot. */
 const AIM_WOBBLE = 1;
-/** Picking a job from the list and starting it, as a person does with W/S and Space. */
-const PICK = 0.3;
+/** Clearing a jam: four directions pressed, as a person does, after a moment to see them. */
+const UNJAM_S = 0.3 + 4 * 0.3;
 const FEELERS: [string, number][] = [
   ['ahead', 0],
   ['aheadRight', 45],
@@ -83,17 +71,6 @@ const FEELERS: [string, number][] = [
 const FEEL_MAX = 40;
 /** Bumper pieces, as car.ts builds them. */
 const BUMPER_PIECES = { front: 3, rear: 3, left: 2, right: 2 } as const;
-const BUMPER_URG = { front: 40, rear: 34, left: 30, right: 30 } as const;
-const TIRE_NAMES = ['front-left', 'front-right', 'rear-left', 'rear-right'];
-/** Existing car-detail mask order; bodywork state ordering does not define this wire contract. */
-const PANEL_MASK_ORDER: readonly BodyPanel[] = [
-  'car_hood',
-  'trunk',
-  'L_Door_Front',
-  'R_Door_Front',
-  'L_Door_Back',
-  'R_Door_Back',
-];
 /** The most a host's message of each kind can sensibly be, as the replica has it; anything bigger is dropped unread. */
 const MAX_BYTES: Readonly<Record<number, number>> = {
   [MSG.hello]: 16384,
@@ -107,17 +84,14 @@ const MAX_BYTES: Readonly<Record<number, number>> = {
 };
 /** Snapshots stamped further than this from the space's clock are not the host's real ones. */
 const SNAP_SKEW_MS = 5000;
-/** The host takes a finished job at most every 1.5 s, and a seat change every 0.4 s: stay clear of both. */
-const FIX_GAP_MS = 1600,
-  PANEL_CONFIRM_MS = 8000,
-  SWITCH_GAP_MS = 600;
+/** The host takes a seat change at most every 0.4 s: stay clear of it. */
+const SWITCH_GAP_MS = 600;
 
 /** The blocks the adapter reads: the revision's own when the host gives them, else the ones it was built with. */
 export interface Blocks {
   car: typeof car;
   guns: typeof guns;
   kits: typeof kits;
-  mechanic: typeof mechanic;
   teams: typeof teams;
   rounds: typeof rounds;
   town: Layout;
@@ -129,7 +103,6 @@ const BUNDLED: Blocks = {
   car,
   guns,
   kits,
-  mechanic,
   teams,
   rounds,
   generator,
@@ -149,7 +122,7 @@ const MOUNT: Record<'hood' | 'trunk', number[]> = {
 // ---- what agents read ----
 
 export const about =
-  "derby01, a paintball demolition derby: two to eight cars, one per team, four seats each. You sit in one seat; other players and the CPU fill the rest. A round ends when one team is left; points add up over the match. Score by damaging other teams' cars (paintballs, rams, shoving them into walls), wrecking them (+250), shooting their roof radar (+5 a hit, +150 to knock it off), holding slides (burns) and being last (+200). Driver: throttle, steer or toward, handbrake, boost; around gives the free metres in eight directions. Gunner: aim at a car or a point, fire; guns heat up and can jam (unjam). Mechanic: start jobs from jobs; each takes as long as a skilled person needs; some need spares from supply drops. seat moves you. Metres: x east, z south. Headings are compass degrees; bearings are degrees off your car's nose, + to the right.";
+  "derby01, a paintball demolition derby: two to eight cars, one per team, one person driving each. You drive one; other players drive theirs, and the computer drives the cars nobody takes. A round ends when one team is left; points add up over the match. Score by damaging other teams' cars (paintballs, rams, shoving them into walls), wrecking them (+250), shooting their roof radar (+5 a hit, +150 to knock it off), holding slides (burns) and being last (+200). Driver: throttle, steer or toward, handbrake, boost; around gives the free metres in eight directions. Supply drops mend your car as you drive over them (fuel, tyre, bumper, glass); a fire goes out on its own; anything else stays broken until the next round. Metres: x east, z south. Headings are compass degrees; bearings are degrees off your car's nose, + to the right.";
 
 const num = (description: string, minimum: number, maximum: number): object => ({
   type: 'number',
@@ -210,11 +183,6 @@ export const action = {
       'Gunner: hold the trigger. The gun heats up and overheats after about 2.5 s of fire, and a hot gun can jam.',
     ),
     unjam: bool('Gunner: clear a jammed gun (about 1.5 s).'),
-    job: {
-      type: ['string', 'null'],
-      maxLength: 24,
-      description: 'Mechanic: start a job (an id from jobs), or null to stop. One job at a time.',
-    },
     seat: {
       enum: [...SEATS],
       description: 'Move to another seat of your car: one no player holds (the CPU takes yours).',
@@ -245,7 +213,7 @@ const carView = {
     crew: {
       type: 'array',
       description:
-        "Who sits in each seat (driver, hood, trunk, mechanic): you, another player or agent (by name), the game's CPU (cpu), or nobody.",
+        "Who sits in each seat (driver, hood, trunk): you, another player or agent (by name), the game's CPU (cpu), or nobody.",
     },
     dist: num('Metres from your car.', 0, 1200),
     bearing: int("Degrees from your car's nose, + to the right.", -180, 180),
@@ -279,8 +247,7 @@ export const observation = {
     },
     car: {
       type: 'object',
-      description:
-        "Your car's systems: fuel, engine, fire, leak, tyres, axles, bumpers, radar, windshield, spares.",
+      description: "Your car's systems: fuel, engine, fire, leak, tyres, axles, bumpers, radar, windshield.",
     },
     driver: {
       type: 'object',
@@ -292,12 +259,6 @@ export const observation = {
       description:
         "Gunner: your gun (compass heading, degrees from the car's nose, its arc, heat, jam), and targets: other teams' cars with distance, bearing from your gun, and whether in its arc.",
     },
-    jobs: {
-      type: 'array',
-      description:
-        'Mechanic: the jobs, most urgent first: id, what, urgency, and the spare a job needs if there is none on board.',
-    },
-    working: { type: ['object', 'null'], description: 'Mechanic: the job in hand and how far along it is.' },
     town: {
       type: ['object', 'null'],
       description: 'Once per town: its edge, streets and named regions, any start slots and ramps.',
@@ -309,31 +270,6 @@ export const observation = {
 
 interface Detail {
   [k: string]: unknown;
-}
-function attachedPanels(detail: Detail): BodyPanel[] {
-  const mask = detail['parts'];
-  return typeof mask === 'number' && Number.isInteger(mask) && mask >= 0 && mask <= 0x3f
-    ? PANEL_MASK_ORDER.filter((_panel, index) => (mask & (1 << index)) !== 0)
-    : [];
-}
-interface Job {
-  id: string;
-  kind: string;
-  what: string;
-  urg: number;
-  need?: string;
-  repair?: PanelRepair;
-}
-interface Work {
-  id: string;
-  kind: string;
-  since: number;
-  takes: number;
-  poured: number;
-  pourAt: number;
-  fixed: boolean;
-  pendingSince: number | null;
-  repair: PanelRepair | null;
 }
 type Target = { car: number } | { x: number; z: number; y?: number };
 interface Act {
@@ -372,7 +308,6 @@ export class PlaySession {
   private stopped = false;
   private hello = false;
   private hostOk = true;
-  private fixedAt = -1e9;
   private state = 'connecting';
   private mapSeed = 0;
   private roundNo = 0;
@@ -381,7 +316,6 @@ export class PlaySession {
   private snap: Snapshot | null = null;
   private snapAt = 0;
   private readonly details = new Map<number, Detail>();
-  private readonly bodywork = new Map<number, BodyworkState>();
   private points: number[] = [];
   private wins: number[] = [];
   private winner = -1;
@@ -391,7 +325,6 @@ export class PlaySession {
   private held: Act = { ...IDLE };
   private holdUntil = 0;
   private gun = { yaw: 0, pitch: 0.02, seat: -1, wob: [0, 0, 0], wobT: 0 };
-  private work: Work | null = null;
   private unjam: { since: number; takes: number } | null = null;
   private seatWanted: { seat: number; tries: number; at: number } | null = null;
   private roundStart = 0;
@@ -418,7 +351,6 @@ export class PlaySession {
   stop(): void {
     if (this.stopped) return;
     this.stopped = true;
-    this.work = null;
     clearInterval(this.timer);
     this.net.off('message', this.onMessage).off('leader', this.onLeader).off('open', this.onLeader);
   }
@@ -468,10 +400,6 @@ export class PlaySession {
         const i = asInt(d['i'], 0, 7, -1);
         if (i >= 0) {
           this.details.set(i, d);
-          this.bodywork.set(
-            i,
-            decodeBodyworkDetail(d['bodywork'], this.bodywork.get(i) ?? createBodyworkState()),
-          );
         }
         return;
       }
@@ -519,11 +447,9 @@ export class PlaySession {
             });
         }
         this.details.clear();
-        this.bodywork.clear();
         this.snap = null;
         this.state = 'countdown';
         this.roundStart = 0;
-        this.work = null;
         this.unjam = null;
         this.event({ type: 'round', round: this.roundNo, cars: this.cars.length });
         this.setCrew(o['crew']);
@@ -554,13 +480,12 @@ export class PlaySession {
     this.state = 'menu';
     this.snap = null;
     this.mine = null;
-    this.work = null;
   }
 
   private setCrew(raw: unknown): void {
     const rows = Array.isArray(raw) ? raw : [];
     this.crew = this.cars.map((_, ci) =>
-      [0, 1, 2, 3].map((si) => asSeatTaker((Array.isArray(rows[ci]) ? rows[ci] : [])[si])),
+      [0, 1, 2].map((si) => asSeatTaker((Array.isArray(rows[ci]) ? rows[ci] : [])[si])),
     );
     let found: { car: number; seat: number } | null = null;
     for (const [ci, row] of this.crew.entries())
@@ -570,7 +495,6 @@ export class PlaySession {
     this.mine = found;
     if (found && (!was || was.car !== found.car || was.seat !== found.seat)) {
       this.event({ type: 'seat', car: found.car, seat: SEATS[found.seat] });
-      this.work = null;
       this.unjam = null;
       this.gun.seat = -1; // the turret starts where it is
     }
@@ -689,18 +613,7 @@ export class PlaySession {
     } // the game's own data, as built
     if (typeof net.data !== 'function') return;
     this.loaded = rev;
-    const ids = [
-      'town',
-      'pieces',
-      'prefabs',
-      'kits',
-      'car',
-      'guns',
-      'mechanic',
-      'teams',
-      'rounds',
-      'generator',
-    ] as const;
+    const ids = ['town', 'pieces', 'prefabs', 'kits', 'car', 'guns', 'teams', 'rounds', 'generator'] as const;
     Promise.all(ids.map((id) => net.data!(`${id}.json`, rev)))
       .then((list) => {
         if (this.loaded !== rev) return;
@@ -751,7 +664,6 @@ export class PlaySession {
       this.aimGun(mine.seat, me, dt, c);
     }
     this.net.stream(LEADER, MSG.ctrl, writeControls(this.net.begin(), [[0, c]]));
-    if (mine.seat === 3) this.doWork(now);
     if (this.unjam && (now - this.unjam.since) / 1000 >= this.unjam.takes) {
       this.unjam = null;
       this.ask({ a: 'unjam' });
@@ -823,237 +735,6 @@ export class PlaySession {
     });
   }
 
-  // ---- the mechanic ----
-
-  /** The jobs, as the host's game lists them (mechanic.ts mechTasks), from the car's detail. */
-  private jobs(): Job[] {
-    const mine = this.mine,
-      d = mine ? this.details.get(mine.car) : undefined,
-      c = mine ? this.carNow(mine.car) : null;
-    if (!mine || !d || !c || !c.alive) return [];
-    const J = this.blocks.mechanic.jobs,
-      radarHp = this.blocks.car.radar.hp;
-    const s = asObject(d['sys']),
-      st = asObject(d['stock']),
-      out: Job[] = [];
-    const n = (v: unknown, dflt = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : dflt);
-    const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-    const fire = n(s['fire']),
-      engine = n(s['engine'], 100),
-      fuel = n(s['fuel'], 100);
-    if (fire) out.push({ id: 'fire', kind: 'fire', what: `fire, level ${fire}`, urg: 100 + fire * 5 });
-    if (engine <= 0) out.push({ id: 'engine', kind: 'engine', what: 'engine dead', urg: 92 });
-    else if (engine < J.engine.below)
-      out.push({
-        id: 'engine',
-        kind: 'engine',
-        what: `engine ${Math.round(engine)} %`,
-        urg: 30 + (J.engine.below - engine) * 0.6,
-      });
-    if (s['leak'] === true) out.push({ id: 'leak', kind: 'leak', what: 'fuel leak', urg: 68 });
-    if (fuel <= 0) out.push({ id: 'fuel', kind: 'fuel', what: 'out of fuel', urg: 90 });
-    else if (fuel < J.fuel.below)
-      out.push({
-        id: 'fuel',
-        kind: 'fuel',
-        what: `refuel (${Math.round(fuel)} %)`,
-        urg: fuel < 20 ? 74 : 22 + (J.fuel.below - fuel) * 0.6,
-      });
-    list(s['axles']).forEach((ok, i) => {
-      if (!n(ok, 1))
-        out.push({
-          id: 'axle' + i,
-          kind: 'axle',
-          what: `${i ? 'rear' : 'front'} axle broken`,
-          urg: 62 - i * 4,
-        });
-    });
-    const off = list(s['wheelOff']),
-      hp = list(s['tireHp']);
-    list(s['tires']).forEach((ok, i) => {
-      // (the host's task is 'tire0'; the job is a tyre, as data/mechanic.json names it)
-      if (off[i] === true)
-        out.push({ id: 'tire' + i, kind: 'tyre', what: `wheel off ${TIRE_NAMES[i]}`, urg: 61 });
-      else if (!n(ok, 1))
-        out.push({ id: 'tire' + i, kind: 'tyre', what: `flat tyre ${TIRE_NAMES[i]}`, urg: 55 });
-      else if (n(hp[i], 100) < J.tyre.below)
-        out.push({
-          id: 'tire' + i,
-          kind: 'tyre',
-          what: `worn tyre ${TIRE_NAMES[i]} (${Math.round(n(hp[i]))} %)`,
-          urg: 14 + (J.tyre.below - n(hp[i])) * 0.6,
-        });
-    });
-    const bumpers = list(d['bumpers']);
-    (['front', 'rear', 'left', 'right'] as const).forEach((name, k) => {
-      const all = BUMPER_PIECES[name],
-        mask = n(asObject(bumpers[k])['on'], 0xffff);
-      let left = 0;
-      for (let b = 0; b < all; b++) if (mask & (1 << b)) left++;
-      if (left < all)
-        out.push({
-          id: 'bumper-' + name,
-          kind: 'bumper',
-          what: `${left ? 'fit' : 'fit new'} ${this.blocks.car.bumpers[name].label} (${left}/${all} on)`,
-          urg: BUMPER_URG[name] - (left / all) * 14,
-        });
-    });
-    const panelJob = J.panel;
-    const bodywork = this.bodywork.get(mine.car);
-    if (panelJob && bodywork) {
-      for (const repair of listPanelRepairs(bodywork, attachedPanels(d)))
-        out.push({
-          id: panelRepairId(repair),
-          kind: 'panel',
-          what: `Tighten ${PANEL_LABELS[repair.name]}`,
-          urg: panelJob.urgency,
-          repair,
-        });
-    }
-    const radar = asObject(d['radar']);
-    if (radar['off'] === true)
-      out.push({ id: 'radar', kind: 'radar', what: 'radar knocked off: rebuild', urg: 64 });
-    else if (n(radar['hp'], radarHp) < radarHp * J.radar.below)
-      out.push({
-        id: 'radar',
-        kind: 'radar',
-        what: `radar damaged (${Math.round((n(radar['hp']) / radarHp) * 100)} %)`,
-        urg: 20 + (1 - n(radar['hp']) / radarHp) * 40,
-      });
-    const crack = asObject(d['crack']),
-      level = n(crack['level']);
-    if (level > J.glass.above)
-      out.push({
-        id: 'glass',
-        kind: 'glass',
-        what:
-          crack['shattered'] === true
-            ? 'windshield shattered'
-            : `windshield cracked (${Math.round(Math.min(1, level) * 100)} %)`,
-        urg: 25 + Math.min(1, level) * 55,
-      });
-    if (c.hp < n(s['maxHp'], 100) - J.chassis.gap)
-      out.push({
-        id: 'chassis',
-        kind: 'chassis',
-        what: `chassis ${Math.round(c.hp)} %`,
-        urg: 12 + (100 - c.hp) * 0.3,
-      });
-    for (const j of out) {
-      const need =
-        j.kind === 'fuel' && !n(st['fuel'])
-          ? 'fuel can'
-          : j.kind === 'tyre' && !n(st['tyres'])
-            ? 'spare tyre'
-            : j.kind === 'bumper' && !n(st['bumpers'])
-              ? 'bumper'
-              : j.kind === 'glass' && !n(st['glass'])
-                ? 'windscreen'
-                : undefined;
-      if (need) {
-        j.need = need;
-        j.urg -= 60;
-      }
-    }
-    return out.sort((a, b) => b.urg - a.urg);
-  }
-
-  /** Seconds a skilled person needs for a job's mini-game, from the game's own tuning. */
-  private takes(job: Job): number {
-    const G = this.blocks.mechanic.games,
-      J = this.blocks.mechanic.jobs as Record<string, { game: string }>;
-    const game = J[job.kind]?.game ?? 'hammer';
-    const fire = Number(asObject(this.details.get(this.mine?.car ?? -1)?.['sys'])['fire']) || 1;
-    switch (game) {
-      case 'spray':
-        return PICK + (fire + 1) * (1 / G.spray.base + 0.25); // each flame put out at its base, then over to the next
-      case 'dial':
-        return PICK + (1 / G.dial.fill) * 1.2; // the needle stays in the green five sixths of the time
-      case 'hammer':
-        return (
-          PICK + (job.kind === 'axle' ? G.hammer.axleHits : G.hammer.hits) * (0.3 + 0.67 / G.hammer.speed)
-        ); // waiting for the marker, then the tap
-      case 'nuts':
-        return job.kind === 'panel'
-          ? Math.max(G.nuts.panelTime, PICK + G.nuts.panelNuts * 0.3 + G.nuts.panelTaps * 0.2)
-          : PICK + G.nuts.nuts * 0.3 + G.nuts.taps * 0.2;
-      case 'glue':
-        return PICK + Math.max(0, G.glue.low - G.glue.start) / G.glue.heat + 2 / (G.glue.held + G.glue.idle); // heat up, then fuse in the green
-      case 'glass':
-        return PICK + G.glass.knocks * 0.15 + G.glass.hits / G.glass.slide;
-      case 'radar': {
-        const rebuild = asObject(this.details.get(this.mine?.car ?? -1)?.['radar'])['off'] === true;
-        return PICK + (rebuild ? G.radar.rebuild : G.radar.repair) * (3 / G.radar.sweep + 0.1); // the blip comes round about three radians on
-      }
-      case 'dents':
-        return PICK + G.dents.taps * 0.14;
-      default:
-        return PICK + 2.5; // pour: the time it takes to pour (see doWork)
-    }
-  }
-
-  private doWork(now: number): void {
-    const w = this.work;
-    if (!w) return;
-    const elapsed = (now - w.since) / 1000;
-    if (w.kind === 'fuel') {
-      // poured as a person pours: at the can's rate, five times a second, stopping short of a spill
-      const sys = asObject(this.details.get(this.mine!.car)?.['sys']),
-        fuel = Number(sys['fuel']) || 0;
-      const can = this.blocks.mechanic.spares.canFuel,
-        rate = this.blocks.mechanic.games.pour.rate;
-      if (elapsed >= PICK && now - w.pourAt >= 200 && w.poured < can && fuel + 0.5 < 96) {
-        const d = Math.min(rate * 0.2, can - w.poured);
-        w.poured += d;
-        w.pourAt = now;
-        this.ask({ a: 'pour', d: r2(d), spill: false });
-      }
-      if (elapsed >= PICK + 0.4 && (w.poured >= can || fuel >= 95)) this.finish(w);
-      return;
-    }
-    if (!this.jobs().some((j) => j.id === w.id && !j.need)) {
-      this.work = null;
-      if (w.kind === 'panel' && w.fixed && this.confirmedPanelRepair(w))
-        this.event({ type: 'job', job: w.id, done: true });
-      else this.event({ type: 'job', job: w.id, done: false, why: 'it is no longer a job' });
-      return;
-    }
-    if (w.kind === 'panel' && w.fixed && w.pendingSince !== null) {
-      if (now - w.pendingSince >= PANEL_CONFIRM_MS) {
-        this.work = null;
-        this.event({ type: 'job', job: w.id, done: false, why: 'the host did not confirm the repair' });
-      } else if (now - this.fixedAt >= FIX_GAP_MS) {
-        this.fixedAt = now;
-        this.ask({ a: 'fix', task: w.id });
-      }
-      return;
-    }
-    if (!w.fixed && elapsed >= w.takes) this.finish(w);
-  }
-
-  private confirmedPanelRepair(work: Work): boolean {
-    const repair = work.repair;
-    const detail = this.mine ? this.details.get(this.mine.car) : undefined;
-    const bodywork = this.mine ? this.bodywork.get(this.mine.car) : undefined;
-    if (!repair || !detail || !bodywork || !attachedPanels(detail).includes(repair.name)) return false;
-    const current = bodywork[repair.name];
-    return current.generation === repair.generation && current.looseSince === null;
-  }
-
-  private finish(w: Work): void {
-    if (performance.now() - this.fixedAt < FIX_GAP_MS) return; // the host would turn it down: a moment more
-    this.fixedAt = performance.now();
-    w.fixed = true;
-    this.ask({ a: 'fix', task: w.id });
-    if (w.kind === 'panel') {
-      w.pendingSince = this.fixedAt;
-      this.event({ type: 'job', job: w.id, pending: true });
-      return;
-    }
-    this.event({ type: 'job', job: w.id, done: true });
-    this.work = null;
-  }
-
   // ---- what the agent does ----
 
   act(raw: unknown): { ok: true } | { ok: false; error: string } {
@@ -1107,7 +788,6 @@ export class PlaySession {
       aim: 'hood',
       fire: 'hood',
       unjam: 'hood',
-      job: 'mechanic',
     };
     for (const k of Object.keys(a)) {
       const s = forSeat[k];
@@ -1135,32 +815,11 @@ export class PlaySession {
     if (a['unjam'] === true && !this.unjam) {
       const jammed = this.mine && this.carNow(this.mine.car)?.guns[this.mine.seat - 1]?.jam;
       if (!jammed) return { ok: false, error: 'your gun is not jammed' };
-      this.unjam = { since: performance.now(), takes: PICK + this.blocks.mechanic.games.unjam.steps * 0.3 };
-    }
-    if (a['job'] !== undefined) {
-      if (a['job'] === null) this.work = null;
-      else if (typeof a['job'] !== 'string')
-        return { ok: false, error: 'job is a job id from jobs, or null' };
-      else if (this.work?.id !== a['job']) {
-        const job = this.jobs().find((j) => j.id === a['job']);
-        if (!job) return { ok: false, error: `there is no job "${a['job']}" now` };
-        if (job.need) return { ok: false, error: `that job needs a ${job.need}: find a supply drop` };
-        this.work = {
-          id: job.id,
-          kind: job.kind,
-          since: performance.now(),
-          takes: this.takes(job),
-          poured: 0,
-          pourAt: 0,
-          fixed: false,
-          pendingSince: null,
-          repair: job.repair ?? null,
-        };
-      }
+      this.unjam = { since: performance.now(), takes: UNJAM_S };
     }
     if (a['seat'] !== undefined) {
       const s = SEATS.indexOf(a['seat'] as Seat);
-      if (s < 0) return { ok: false, error: 'seat is driver, hood, trunk or mechanic' };
+      if (s < 0) return { ok: false, error: 'seat is driver, hood or trunk' };
       if (!this.mine) return { ok: false, error: 'you have no seat yet' };
       const row = this.crew[this.mine.car] ?? [];
       const held = row[s];
@@ -1265,25 +924,7 @@ export class PlaySession {
     if (mine && me) {
       view['car'] = this.systems(mine.car);
       if (mine.seat === 0) view['driver'] = this.driverView(me);
-      else if (mine.seat === 3) {
-        view['jobs'] = this.jobs().map((j) => ({
-          id: j.id,
-          what: j.what,
-          urgency: Math.max(0, Math.round(j.urg)),
-          ...(j.need ? { need: j.need } : {}),
-        }));
-        const w = this.work;
-        view['working'] = w
-          ? {
-              job: w.id,
-              ...(w.kind === 'panel' && w.fixed ? { pending: true } : {}),
-              done:
-                w.kind === 'fuel'
-                  ? r2(w.poured / this.blocks.mechanic.spares.canFuel)
-                  : r2(Math.min(1, (performance.now() - w.since) / 1000 / w.takes)),
-            }
-          : null;
-      } else view['gun'] = this.gunView(mine.seat, me);
+      else view['gun'] = this.gunView(mine.seat, me);
     }
     const t = this.townNow();
     if (t && this.townSent !== this.townKey) {
@@ -1297,7 +938,6 @@ export class PlaySession {
     const d = this.details.get(i);
     if (!d) return null;
     const s = asObject(d['sys']),
-      st = asObject(d['stock']),
       bumpers = Array.isArray(d['bumpers']) ? d['bumpers'] : [];
     const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
     const tires = list(s['tires']),
@@ -1326,12 +966,6 @@ export class PlaySession {
           : Math.round(((Number(radar['hp']) || 0) / this.blocks.car.radar.hp) * 100),
       windshield: Math.round(Math.min(1, Number(crack['level']) || 0) * 100),
       maxHp: Math.round(Number(s['maxHp']) || 0),
-      spares: {
-        fuel: Number(st['fuel']) || 0,
-        tyres: Number(st['tyres']) || 0,
-        bumpers: Number(st['bumpers']) || 0,
-        glass: Number(st['glass']) || 0,
-      },
     };
   }
 

@@ -15,10 +15,9 @@
 - Audio lives in `audio.ts`; visual particles/debris live in `fx.ts`. Import sound directly rather than through rendering code.
 - Import `G` from `state.ts`, kit tuning from `kit-data.ts`, and transforms/intersections from `gameplay/geometry.ts`. Do not import a renderer or controller just to obtain data or a helper.
 - `src/gameplay/` is a strict, independent rule layer. It may only import other gameplay modules at runtime. Give rules explicit state and dependencies; emit typed events for presentation.
-- Do not restore catch-all index signatures or `any` fields on cars, humans, HUDs or minigames. Local and remote humans are distinct; remote participants never own a camera or HUD.
+- Do not restore catch-all index signatures or `any` fields on cars, humans or HUDs. Local and remote humans are distinct; remote participants never own a camera or HUD.
 - Keep the entire runtime import graph acyclic. The dependency test has no legacy exceptions. Only `main.ts` imports `flow.ts`; lower modules use the explicitly bound lifecycle port.
 - Read session utilities from `net/context.ts`; only `flow.ts` starts `net/session.ts`. Player commands live in `net/commands.ts`, crew publishing in `net/crew.ts`, and role/message rules in `net/router.ts`.
-- Minigame transitions and mechanic job ownership live under `gameplay/`; canvas drawing lives in `minigame-view.ts`. Keep the keyed state map and exhaustive dispatch together. Do not index a union of game states through an untyped registry.
 - Build HUDs through `bindHumanHud()` so missing selectors and unavailable canvas contexts fail during construction. Use the typed HUD cache keys.
 - Bind score presentation in `main.ts` before boot. Keep the `ScoreEvent` switch exhaustive and synchronous so shared effects are recorded in order.
 - New standalone modules should have explicit types and strict checking. Add them to `tsconfig.boundaries.json` when they can be checked independently; do not weaken checks to silence errors.

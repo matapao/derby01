@@ -34,8 +34,6 @@
     "src/hud.ts",
     "src/hud-types.ts",
     "src/net/router.ts",
-    "test/minigames.test.ts",
-    "test/mechanic-controller.test.ts",
     "test/network-lifecycle.test.ts",
     "test/hud.test.ts",
     "src/browser-dom.ts",

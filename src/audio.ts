@@ -401,19 +401,7 @@ export function createSoundEffects(
     hit: () => tone(1250, 0.05, { type: 'square', vol: 0.07 }),
     click: () => tone(300, 0.04, { type: 'square', vol: 0.06 }),
     count: (go: boolean) => tone(go ? 880 : 440, go ? 0.5 : 0.18, { type: 'square', vol: 0.15 }),
-    // mechanic jobs
-    weld: () => noise(0.09, { freq: 4200, q: 1.5, type: 'highpass', vol: 0.07 }),
-    clang: () => {
-      tone(620, 0.14, { type: 'triangle', vol: 0.13, slide: 0.8 });
-      noise(0.06, { freq: 3200, q: 6, vol: 0.07 });
-    },
-    spray: () => noise(0.2, { freq: 2600, q: 0.5, type: 'highpass', vol: 0.05 }),
-    glug: () => tone(rand(120, 170), 0.12, { type: 'sine', vol: 0.14, slide: 1.6 }),
-    ok: () => {
-      tone(660, 0.1, { type: 'square', vol: 0.09 });
-      tone(990, 0.18, { type: 'square', vol: 0.09, delay: 0.09 });
-    },
-    fail: () => tone(150, 0.18, { type: 'square', vol: 0.08, slide: 0.7 }),
+    fail: () => tone(150, 0.18, { type: 'square', vol: 0.08, slide: 0.7 }), // a gun jams
   };
 }
 

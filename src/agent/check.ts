@@ -85,24 +85,6 @@ export default function check(data: Record<string, unknown>): Report {
   const order = (block: string, path: string, lo: unknown, hi: unknown, what: string): void => {
     if (num(lo) > num(hi)) say(block, path, what);
   };
-  const spares = obj(obj(data['mechanic'])['spares']);
-  for (const k of ['fuel', 'tyres', 'bumpers', 'glass'])
-    order(
-      'mechanic',
-      `/spares/start/${k}`,
-      obj(spares['start'])[k],
-      obj(spares['max'])[k],
-      'a car starts with more than it can carry',
-    );
-  // fuel comes from a can, poured: the pour game is fuel's, and fuel's game is the pour
-  for (const [kind, job] of Object.entries(obj(obj(data['mechanic'])['jobs']))) {
-    const game = obj(job)['game'];
-    if (kind === 'fuel' && game !== 'pour')
-      say('mechanic', '/jobs/fuel/game', 'fuel is poured from a can: its game must be pour');
-    if (kind !== 'fuel' && game === 'pour') say('mechanic', `/jobs/${kind}/game`, 'only fuel is poured');
-  }
-  const glue = obj(obj(obj(data['mechanic'])['games'])['glue']);
-  order('mechanic', '/games/glue/low', glue['low'], glue['high'], 'the green band is upside down');
   const burn = obj(obj(data['points'])['burn']);
   order(
     'points',

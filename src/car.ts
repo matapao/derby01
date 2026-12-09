@@ -168,8 +168,8 @@ function buildSmallTurret(ballMat: THREE.MeshStandardMaterial) {
 // ---------------------------------------------------------------------
 //  Rubber bumpers, like the dodgems at the fair: a fat black rubber tube round the front, the back and
 //  along the doors, with a strip in the team colour. They soak up knocks and make cars bounce off
-//  each other. Each bumper is a few pieces that tear off as it takes a beating; the mechanic fits
-//  new ones from the spare bumpers.
+//  each other. Each bumper is a few pieces that tear off as it takes a beating; a bumper drop fits
+//  new ones.
 // ---------------------------------------------------------------------
 const BUMPER_Y = 0.47,
   BUMPER_R = 0.115;
@@ -215,7 +215,7 @@ export const BUMPERS: Record<string, BumperDefinition> = {
 };
 export const BUMPER_NAMES = Object.keys(BUMPERS);
 const BUMPER_PIECES = BUMPER_NAMES.reduce((n, k) => n + (requireValue(BUMPERS[k]).paths ?? []).length, 0);
-// how strong each is, and what the mechanic calls it (data/car.json); the tubes are the model's
+// how strong each is, and what it is called (data/car.json); the tubes are the model's
 onData(() => {
   for (const n of BUMPER_NAMES)
     Object.assign(requireValue(BUMPERS[n]), D.car.bumpers[n as keyof typeof D.car.bumpers]);
@@ -286,7 +286,7 @@ export function createCar(idx: number, cfg: CarSetup): Car {
     num: idx + 1,
     team: cfg.team,
     cfg,
-    ...createSystems(MAX_HP, D.mechanic.spares.start),
+    ...createSystems(MAX_HP),
     pos: new THREE.Vector3(),
     vel: new THREE.Vector3(),
     yaw: 0,
@@ -303,7 +303,7 @@ export function createCar(idx: number, cfg: CarSetup): Car {
     alive: true,
     lastHitBy: null,
     lastHitTime: -99,
-    occ: [null, null, null, null],
+    occ: [null, null, null],
     gun: [null, newGunState(), newGunState(), null],
     lean: { p: 0, r: 0, vp: 0, vr: 0 },
     slope: { p: 0, r: 0 },
@@ -436,7 +436,7 @@ export function createCar(idx: number, cfg: CarSetup): Car {
 
   car.zoneDmg = { front: 0, rear: 0, lf: 0, rf: 0, lr: 0, rr: 0 };
 
-  car.riders = [null, null, null, null];
+  car.riders = [null, null, null];
   requireFields(car, ['body', 'paint', 'rubberMat', 'trimMat', 'glassMat', 'ballMat']);
   Object.assign(car, initCarPaint(car));
   car.radar = buildRadar(car);
@@ -549,7 +549,7 @@ export function setBumperPieces(car: Car, name: string, mask: number, hp: number
   hangBumper(car, name);
 }
 
-// Wheels can be knocked off (and the mechanic can bolt a new one on).
+// Wheels can be knocked off (and a tyre drop bolts a new one on).
 export function dropWheel(car: Car, i: number, vel: THREE.Vector3 | null = null) {
   const w = requireValue(car.wheels[i]);
   if (!w.attached) return;
@@ -663,7 +663,7 @@ function setLayer(obj: THREE.Object3D, layer: number) {
 }
 
 export function refreshOccupantVisuals(car: Car) {
-  for (let s = 0; s < 4; s++) {
+  for (let s = 0; s < car.riders.length; s++) {
     const occ = s === 0 ? car.occ[0] : null;
     let r = car.riders[s];
     if (!occ || !car.alive) {

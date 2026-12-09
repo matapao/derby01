@@ -4,13 +4,7 @@ import { gunAt, gunKey } from './gameplay/guns.ts';
 import { usesMouse } from './device-mode.ts';
 import type { Human, LocalHuman } from './human-types.ts';
 import type { BotState, Car, Occupant } from './car-types.ts';
-import {
-  Input,
-  finishInputFrame,
-  releaseInput,
-  type ControlFrame,
-  type Direction,
-} from './gameplay/input.ts';
+import { Input, finishInputFrame, releaseInput, type ControlFrame } from './gameplay/input.ts';
 import * as THREE from 'three';
 import { GUN, MAX_HP, TURRETS, _v1, clamp, damp, pick, rand, wrapPi } from './core.ts';
 import { NAV, OBSTACLES, arenaNormal, arenaSDF, navStep, renderer, segmentClear } from './world.ts';
@@ -153,17 +147,6 @@ export function readControls(h: LocalHuman, dt: number): ControlFrame {
     switchP: false,
     seatTo: null,
     camP: false,
-    // mechanic: stick/keys, one-shot direction taps, action (A) and cancel (B); a job tapped on a touch screen
-    x: 0,
-    y: 0,
-    tap: null,
-    a: false,
-    aP: false,
-    bP: false,
-    wheel: 0,
-    mdx: 0,
-    mdy: 0,
-    pick: null,
   };
   if (G.menuOpen) return out; // online the game goes on behind the menu: hands off meanwhile
   const k = (c: string) => Input.keys.has(c),
@@ -202,24 +185,12 @@ export function readControls(h: LocalHuman, dt: number): ControlFrame {
     out.switchP = false;
     out.seatTo = null;
     out.camP = kp(K.cam);
-    out.x = ax;
-    out.y = ay;
-    out.tap = kp(K.up) ? 'up' : kp(K.down) ? 'down' : kp(K.left) ? 'left' : kp(K.right) ? 'right' : null;
-    out.a = k(K.act);
-    out.aP = kp(K.act);
-    out.bP = kp(K.alt);
     if (dev === 'kbm') {
       out.dYaw = -m.dx * MOUSE_SENS;
       out.dPitch = -m.dy * MOUSE_SENS;
       out.fire = !!(m.buttons & 1) || (h.seat !== 0 && k(K.act));
       out.zoom = !!(m.buttons & 4);
       out.orbit = m.dx;
-      out.a ||= !!(m.buttons & 1);
-      out.aP ||= !!(m.pressed & 1);
-      out.bP ||= !!(m.pressed & 4);
-      out.wheel = m.wheel;
-      out.mdx = m.dx;
-      out.mdy = m.dy;
     } else {
       out.dYaw = -ax * KEY_YAW * dt;
       out.dPitch = ay * KEY_PITCH * dt;
@@ -233,20 +204,6 @@ export function readControls(h: LocalHuman, dt: number): ControlFrame {
     if (h.seat === 0) h.mouseSteer = clamp((h.mouseSteer || 0) + m.dx * 0.004, -1, 1); // (steering only builds up in the driver's seat)
     out.steer = h.mouseSteer || 0;
     out.throttle = (m.buttons & 1 ? 1 : 0) - (m.buttons & 4 ? 1 : 0);
-    out.x = clamp(m.dx * 0.08, -1, 1);
-    out.y = clamp(-m.dy * 0.08, -1, 1);
-    out.mdx = m.dx;
-    out.mdy = m.dy;
-    out.wheel = m.wheel;
-    out.a = !!(m.buttons & 1);
-    out.aP = !!(m.pressed & 1);
-    out.bP = !!(m.pressed & 4);
-    // a quick flick of the mouse counts as a direction press
-    h.flickCd = Math.max(0, (h.flickCd || 0) - dt);
-    if (h.flickCd <= 0 && Math.max(Math.abs(m.dx), Math.abs(m.dy)) > D.controls.flick) {
-      out.tap = Math.abs(m.dx) > Math.abs(m.dy) ? (m.dx > 0 ? 'right' : 'left') : m.dy > 0 ? 'down' : 'up';
-      h.flickCd = 0.18;
-    }
   } else if (dev === 'touch') {
     readTouch(h, out, dt);
   } else if (dev.startsWith('pad')) {
@@ -275,28 +232,6 @@ export function readControls(h: LocalHuman, dt: number): ControlFrame {
     out.dPitch = -Math.sign(sy) * Math.abs(sy) ** 1.6 * PAD_PITCH * dt;
     out.fire = val(7) > 0.3;
     out.zoom = val(6) > 0.3;
-    out.x = lx || (btn(15) ? 1 : 0) - (btn(14) ? 1 : 0);
-    out.y = -ly || (btn(12) ? 1 : 0) - (btn(13) ? 1 : 0);
-    // direction taps from the d-pad, or from the stick being pushed over (with a little hysteresis)
-    const mag = Math.max(Math.abs(lx), Math.abs(ly));
-    let stick: Direction | null =
-      mag > 0.6 ? (Math.abs(lx) > Math.abs(ly) ? (lx > 0 ? 'right' : 'left') : ly > 0 ? 'down' : 'up') : null;
-    if (!stick && mag > 0.35) stick = h.stickDir || null;
-    out.tap = bp(12)
-      ? 'up'
-      : bp(13)
-        ? 'down'
-        : bp(14)
-          ? 'left'
-          : bp(15)
-            ? 'right'
-            : stick && stick !== h.stickDir
-              ? stick
-              : null;
-    h.stickDir = stick;
-    out.a = btn(0);
-    out.aP = bp(0);
-    out.bP = bp(1);
   }
   return out;
 }
@@ -350,10 +285,7 @@ export function updateHumanControls(h: LocalHuman, dt: number) {
     clampGunToArc(car, 1);
     clampGunToArc(car, 2);
     g.jam = false;
-    h.jamGame = null;
     g.firing = G.state === 'playing' && ctl.fire;
-  } else if (h.seat === 3) {
-    h.jamGame = null;
   } else {
     const g = gunAt(car, h.seat);
     const z = g.zoom > 0.5 ? 0.45 : 1;
@@ -361,7 +293,6 @@ export function updateHumanControls(h: LocalHuman, dt: number) {
     g.pitch += ctl.dPitch * z;
     clampGunToArc(car, h.seat);
     g.jam = false;
-    h.jamGame = null;
     g.firing = ctl.fire;
     g.zoom = damp(g.zoom, ctl.zoom ? 1 : 0, 14, dt);
   }
@@ -394,8 +325,6 @@ export function makeBot(car: Car, seat: number): Occupant {
       wob: new THREE.Vector3(),
       wobT: 0,
       aim: new THREE.Vector3(),
-      job: null,
-      rest: 0,
     },
   };
 }
@@ -629,7 +558,7 @@ export function botGun(b: BotState, dt: number) {
   }
   // bots clear a jam after a few seconds of fiddling
   if (g.jam) {
-    b.unjamT = (b.unjamT ?? rand(requireValue(D.bots.unjam[0]), requireValue(D.bots.unjam[1])) * S.mech) - dt;
+    b.unjamT = (b.unjamT ?? rand(requireValue(D.bots.unjam[0]), requireValue(D.bots.unjam[1]))) - dt;
     if (b.unjamT <= 0) {
       g.jam = false;
       g.overheat = false;

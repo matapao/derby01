@@ -77,19 +77,13 @@ export function mountCompetitionPanel(port: StandingsPort) {
       n(stats.distanceM),
       n(stats.survivalS),
       n(stats.longestBurnS),
-      n(stats.jobs),
-      n(stats.repairs),
-      n(stats.fuel),
-      n(stats.precision, '%'),
     ];
   }
   function render(): void {
     body.replaceChildren();
     const summary = port.summary();
     if (!summary) {
-      paragraph(
-        'Finish a round to see the crew report. Drive, fire paint, repair systems and keep the car alive: each role has its own measures.',
-      );
+      paragraph('Finish a round to see the report: hits, speed, distance, survival and burns for every car.');
       return;
     }
     paragraph(
@@ -105,33 +99,10 @@ export function mountCompetitionPanel(port: StandingsPort) {
       'Distance m',
       'Survived s',
       'Burn s',
-      'Jobs',
-      'Repairs',
-      'Fuel',
-      'Precision',
     ];
     table(
       labels,
       [...summary.teams].sort((a, b) => b.points - a.points).map((team) => [team.name, ...facts(team)]),
-    );
-    heading('Mechanics championship');
-    paragraph(
-      'A separate crew title: completed jobs, system repairs and fuel delivered earn mechanic points. Measured action precision is shown separately.',
-    );
-    table(
-      ['Crew', 'Jobs', 'Repairs', 'Fuel', 'Precision', 'Actions', 'Round pts', 'Championship pts'],
-      [...summary.mechanics]
-        .sort((a, b) => b.totalPoints - a.totalPoints)
-        .map((m) => [
-          m.name,
-          m.jobs,
-          formatCompetitionValue(m.repairs),
-          formatCompetitionValue(m.fuel),
-          formatCompetitionValue(m.precision, '%'),
-          m.precisionAttempts,
-          formatCompetitionValue(m.points),
-          formatCompetitionValue(m.totalPoints),
-        ]),
     );
     heading('Constructors championship');
     paragraph(
@@ -153,9 +124,9 @@ export function mountCompetitionPanel(port: StandingsPort) {
           ...facts(p).slice(1),
         ]),
       );
-    else paragraph('Bots filled the crew seats this round.');
+    else paragraph('The computer drove every car this round.');
     paragraph(
-      '— means no measured result. Precision measures supported discrete mechanic actions; remote precision is unavailable. Team points are shared; individual rows show attributable actions. Bot actions contribute to team totals.',
+      '— means no measured result. Team points are shared; individual rows show attributable actions. Bot actions contribute to team totals.',
     );
   }
   for (const event of ['keydown', 'keyup', 'pointerdown', 'pointerup'])

@@ -335,10 +335,7 @@ test('audio unlock, effects and engine pops never consume seeded presentation ra
       sound.crash(null, 10);
       sound.clank(null);
       sound.nitro(null);
-      sound.weld();
-      sound.clang();
-      sound.spray();
-      sound.glug();
+      sound.fail();
       samples.push(Math.random());
       const car = engineCar();
       car.ctrl.throttle = 1;

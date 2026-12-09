@@ -5,9 +5,8 @@ import { launchChrome } from '@zirbel/engineering/browser';
 /**
  * The play adapter against a real host: the game's page in headless Chrome as the space's host
  * (map 8411, started at once), and the adapter in this process as an ordinary seat over the net
- * module. It drives, steers toward a car, changes seat, aims and fires, clears a jam, and does two
- * mechanic jobs, checking each on the host's own game state. It also records what the host sent, for
- * test/play.test.ts.
+ * module. It drives, steers toward a car, changes seat, aims and fires, and clears a jam, checking each
+ * on the host's own game state. It also records what the host sent, for test/play.test.ts.
  *
  *   node tools/build.ts --zirbel && node test/live/play-live.ts <page link> <agent link> [--record test/fixtures/messages.json]
  *
@@ -237,57 +236,13 @@ try {
     !(await A.evaluate<boolean>(`derby.G.cars[${me}].gun[1].jam`)),
   );
 
-  // the mechanic
-  session.act({ seat: 'mechanic' });
-  check(
-    "it sits in the mechanic's seat",
-    await until('mechanic', () => obs().you?.seat === 'mechanic', 10000),
-  );
-  await A.evaluate(`derby.breakTire(derby.G.cars[${me}], 0)`);
-  check(
-    'a flat tyre shows as a job',
-    await until('job', () => (obs().jobs as any[] | undefined)?.some((j) => j.id === 'tire0') ?? false, 5000),
-    JSON.stringify(obs().jobs),
-  );
-  const started = performance.now();
-  check('it starts the job', (session.act({ job: 'tire0' }) as any).ok);
-  await until('fixed', () => !((obs().jobs as any[] | undefined) ?? []).some((j) => j.id === 'tire0'), 10000);
-  const took = (performance.now() - started) / 1000;
-  const tyre = await A.evaluate<number[]>(
-    `[derby.G.cars[${me}].sys.tires[0], derby.G.cars[${me}].stock.tyres]`,
-  );
-  check(
-    'the host fitted the spare',
-    tyre[0] === 1 && tyre[1] === 0,
-    `tyre ${tyre[0]}, spares left ${tyre[1]}`,
-  );
-  check('as slowly as a skilled person', took >= 2.4, `${took.toFixed(1)} s`);
-  // Isolate the can transaction from an autonomous driver's pickups and fuel use.
-  await A.evaluate(`(() => {
-    const car = derby.G.cars[${me}];
-    car.occ[0] = null;
-    Object.assign(car.ctrl, {throttle: 0, steer: 0, handbrake: true, boost: false});
-    car.vel.set(0, 0, 0);
-    car.sys.fuel = 40;
-    car.sys.leak = false;
-    car.stock.fuel = 1;
-  })()`);
-  await until('fuel job', () => ((obs().jobs as any[] | undefined) ?? []).some((j) => j.id === 'fuel'), 5000);
-  session.act({ job: 'fuel' });
-  await until('fuel can settled', () => obs().car?.spares?.fuel === 0, 15000);
-  const fuel = await A.evaluate<number[]>(`[derby.G.cars[${me}].sys.fuel, derby.G.cars[${me}].stock.fuel]`);
-  check(
-    'it poured a can into the tank',
-    fuel[0]! > 85 && fuel[1] === 0,
-    `fuel ${fuel[0]!.toFixed(0)} %, cans left ${fuel[1]}`,
-  );
   const all = session.events() as any[];
   check(
     'events tell what happened',
-    all.some((e) => e.type === 'job' && e.done) && all.some((e) => e.type === 'seat'),
+    all.some((e) => e.type === 'seat'),
     [...new Set(all.map((e) => e.type))].join(', '),
   );
-  console.log("a view from the mechanic's seat:", JSON.stringify(obs()).slice(0, 900));
+  console.log('a view from the hood gun:', JSON.stringify(obs()).slice(0, 900));
   check('the host sends its effect batches', fxBatches > 0, `${fxBatches} batches`);
   const errors = A.console.filter((l) => /^error|TypeError|ReferenceError/i.test(l));
   check('the host page had no errors', errors.length === 0, errors.slice(0, 3).join(' | '));

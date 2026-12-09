@@ -321,7 +321,7 @@ defineEffect(FX.hitMark, hitMarkFx, {
   read(r) {
     const c = rCar(r),
       seat = r.u8();
-    return c !== undefined && seat < 4 ? [c, seat] : null;
+    return c !== undefined && seat < 3 ? [c, seat] : null;
   },
 });
 defineEffect(FX.award, awardFx, {

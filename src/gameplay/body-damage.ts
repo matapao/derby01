@@ -11,14 +11,6 @@ export const BODY_PANELS = [
   'R_Door_Back',
 ] as const;
 export type BodyPanel = (typeof BODY_PANELS)[number];
-export const PANEL_LABELS: Readonly<Record<BodyPanel, string>> = {
-  car_hood: 'Hood',
-  trunk: 'Trunk lid',
-  L_Door_Front: 'Left front door',
-  R_Door_Front: 'Right front door',
-  L_Door_Back: 'Left rear door',
-  R_Door_Back: 'Right rear door',
-};
 export interface PanelDamageState {
   wear: number;
   looseSince: number | null;
@@ -185,7 +177,7 @@ export function collisionBodyDamage(
         // Even an enormous first hit must leave a visible loose stage before a later collision.
         if (damage.wear >= tuning.panelLooseDamage) {
           damage.looseSince = hit.time;
-          // Round-scoped jobs cannot survive a full counter cycle; keep even a bounded wire maximum safe.
+          // Wraps before it leaves the range a number on the wire keeps exactly.
           damage.generation = damage.generation === Number.MAX_SAFE_INTEGER ? 0 : damage.generation + 1;
         }
       } else if (damage.wear >= tuning.panelDamage && hit.time - damage.looseSince >= tuning.panelLooseTime) {
@@ -224,17 +216,13 @@ export interface PanelRepair {
   generation: number;
 }
 
-export function panelRepairId(repair: PanelRepair): string {
-  return `panel:${repair.name}:${repair.generation}`;
-}
-
 export function listPanelRepairs(state: BodyworkState, attachedPanels: readonly BodyPanel[]): PanelRepair[] {
   return BODY_PANELS.filter((name) => attachedPanels.includes(name) && state[name].looseSince !== null).map(
     (name) => ({ name, generation: state[name].generation }),
   );
 }
 
-/** A completed old job cannot tighten a panel that came loose again in the meantime. */
+/** A repair meant for an earlier loosening cannot tighten a panel that came loose again since. */
 export function canRepairPanel(
   state: BodyworkState,
   attachedPanels: readonly BodyPanel[],

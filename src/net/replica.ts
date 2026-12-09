@@ -3,7 +3,6 @@ import { isDropKind } from '../gameplay/supplies.ts';
 import { acceptCompetitionSummary, resetCompetition } from '../competition.ts';
 import { gunAt } from '../gameplay/guns.ts';
 import { localDevice } from '../local-device.ts';
-import { sendPour } from './commands.ts';
 import { participantState, resetSeatState } from '../gameplay/participants.ts';
 import type * as ZN from '/.skalet/net.js';
 import { GUN_SEATS, MAX_HP, TEAMS, TURRETS, clamp, damp, setPaintDamage, wrapPi } from '../core.ts';
@@ -62,8 +61,7 @@ import { lastSetup, setLastSetup } from './context.ts';
  * The replica's side: this screen draws the host's game. It builds the host's round (the same map,
  * the same cars), moves the cars between the host's snapshots, applies each car's detail and the
  * effects, and sends its own players' controls. Nothing here decides anything: damage, points, the
- * bots and the round are the host's. Its own gunners' turrets move at once (the host follows), and
- * its mechanics' jobs are played here and handed to the host when done.
+ * bots and the round are the host's. Its own gunners' turrets move at once (the host follows).
  */
 
 const LEADER = 255; // the net module's LEADER: whoever runs the game for the space now
@@ -346,7 +344,7 @@ function applyCrew(raw: unknown): void {
   let rebuilt = false;
   G.cars.forEach((car: Car, ci: number) => {
     const row = Array.isArray(rows[ci]) ? rows[ci] : [];
-    for (let si = 0; si < 4; si++) {
+    for (let si = 0; si < car.occ.length; si++) {
       const t = asSeatTaker(row[si]);
       if (t === 'empty') {
         car.occ[si] = null;
@@ -518,7 +516,6 @@ function playerControls(h: Human, dt: number): Controls {
     clampGunToArc(car, 1);
     clampGunToArc(car, 2);
     g.jam = false;
-    h.jamGame = null;
     Object.assign(frame, {
       fire: ctl.fire,
       zoom: lookBack,
@@ -528,12 +525,6 @@ function playerControls(h: Human, dt: number): Controls {
       aimY: g.aimPoint.y,
       aimZ: g.aimPoint.z,
     });
-  } else if (h.seat === 3) {
-    car.pouring = false;
-    if ((h.pourT = (h.pourT || 0) - dt) <= 0) {
-      h.pourT = 0.2;
-      sendPour(h);
-    }
   } else {
     // the turret moves on this screen at once; the host takes where it points
     const g = gunAt(car, h.seat);
@@ -546,7 +537,6 @@ function playerControls(h: Human, dt: number): Controls {
     h.aim.pitch = g.pitch;
     g.zoom = clamp(damp(g.zoom, ctl.zoom ? 1 : 0, 14, dt), 0, 1);
     g.jam = false;
-    h.jamGame = null;
     Object.assign(frame, {
       fire: ctl.fire,
       zoom: ctl.zoom,

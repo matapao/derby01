@@ -124,21 +124,6 @@ test('ids used twice and kits that do not exist are found', () => {
   assert.ok(m.some((x) => /^kits \/defaults\/0: no kit is called "monster"/.test(x)));
 });
 
-test('a job played with the wrong game is found', () => {
-  const data = shipped();
-  data['mechanic'].jobs.fuel.game = 'nuts';
-  data['mechanic'].jobs.tyre.game = 'pour';
-  const m = messages(data);
-  assert.ok(
-    m.some((x) => /^mechanic \/jobs\/fuel\/game: fuel is poured from a can/.test(x)),
-    m.join('\n'),
-  );
-  assert.ok(
-    m.some((x) => /^mechanic \/jobs\/tyre\/game: only fuel is poured/.test(x)),
-    m.join('\n'),
-  );
-});
-
 test('teams that share a paint colour are found', () => {
   const data = shipped();
   data['teams'].teams[3].ui = data['teams'].teams[0].ui;

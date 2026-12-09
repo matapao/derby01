@@ -8,7 +8,6 @@ import {
   bodyworkDetail,
   decodeBodyworkDetail,
   listPanelRepairs,
-  panelRepairId,
   canRepairPanel,
   repairPanel,
   wreckBodyDamage,
@@ -330,16 +329,15 @@ test('malformed bodywork entries are rejected independently and decoding never a
   assert.equal(decoded.trunk.wear, 9);
 });
 
-test('panel jobs list only loose attached panels and repair resets only the matching panel', () => {
+test('only loose attached panels are listed for repair, and a repair resets only the matching panel', () => {
   const state = createBodyworkState(),
     body = inventory();
   collisionBodyDamage(state, body, hit({ amount: 12 }), tuning);
   collisionBodyDamage(state, body, hit({ zone: 'front', amount: 12 }), tuning);
   const attached = body.panels.filter((name) => name !== 'car_hood');
-  const jobs = listPanelRepairs(state, attached);
-  assert.deepEqual(jobs, [{ name: 'L_Door_Front', generation: 1 }]);
-  const repair = jobs[0]!;
-  assert.equal(panelRepairId(repair), 'panel:L_Door_Front:1');
+  const loose = listPanelRepairs(state, attached);
+  assert.deepEqual(loose, [{ name: 'L_Door_Front', generation: 1 }]);
+  const repair = loose[0]!;
   assert.equal(canRepairPanel(state, attached, repair), true);
   assert.equal(repairPanel(state, attached, repair, 12, 1.5), true);
   assert.deepEqual(state.L_Door_Front, { wear: 0, looseSince: null, generation: 1 });
@@ -347,7 +345,7 @@ test('panel jobs list only loose attached panels and repair resets only the matc
   assert.equal(repairPanel(state, attached, repair, 12, 1.5), false);
 });
 
-test('detached, already repaired and stale jobs cannot repair a new loose generation', () => {
+test('detached, already repaired and stale repairs cannot repair a new loose generation', () => {
   const state = createBodyworkState(),
     body = inventory();
   collisionBodyDamage(state, body, hit({ amount: 20 }), tuning);
@@ -366,7 +364,6 @@ test('detached, already repaired and stale jobs cannot repair a new loose genera
   collisionBodyDamage(state, body, hit({ amount: 20, time: 10 }), tuning);
   const fresh = listPanelRepairs(state, body.panels)[0]!;
   assert.equal(fresh.generation, 2);
-  assert.notEqual(panelRepairId(old), panelRepairId(fresh));
   assert.equal(canRepairPanel(state, body.panels, old), false);
   assert.equal(repairPanel(state, body.panels, old, 12, 1.5), false);
   assert.equal(repairPanel(state, body.panels, fresh, 12, 1.5), true);

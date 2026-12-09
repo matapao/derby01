@@ -1,5 +1,4 @@
 import type { Car } from './car-types.ts';
-import type { Human } from './human-types.ts';
 import { G } from './state.ts';
 import { D } from './data.ts';
 import { KIT_NAMES } from './kit-data.ts';
@@ -16,7 +15,7 @@ let summary: RoundSummary | null = null;
 const listeners = new Set<() => void>();
 let shots = new WeakMap<object, { team: number; actor: PlayerRef | null }>();
 let hits = new WeakSet<object>();
-const SEATS = ['Driver', 'Hood gunner', 'Trunk gunner', 'Mechanic'];
+const SEATS = ['Driver', 'Hood gunner', 'Trunk gunner'];
 function actor(car: Car, seat: number): PlayerRef | null {
   const occupant = car.occ[seat];
   if (!occupant) return null;
@@ -80,17 +79,6 @@ export function recordCompetitionHit(projectile: object): void {
   if (!shot) return;
   hits.add(projectile);
   competition?.hit(shot.team, shot.actor);
-}
-export function recordCompetitionRepair(car: Car, restored: number): void {
-  if (authoritative()) competition?.repair(car.team, actor(car, 3), restored);
-}
-export function recordCompetitionFuel(car: Car, amount: number): void {
-  if (authoritative()) competition?.fuel(car.team, actor(car, 3), amount);
-}
-export function recordCompetitionPrecision(human: Human, correct: number, attempts: number): void {
-  // Remote client action quality has no host-side evidence. Never accept a claimed precision percentage.
-  if (authoritative() && !human.remote)
-    competition?.precision(human.car.team, actor(human.car, 3), correct, attempts);
 }
 export function recordCompetitionBurn(car: Car, seconds: number): void {
   if (authoritative()) competition?.burn(car.team, actor(car, 0), seconds);

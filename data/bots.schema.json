@@ -4,7 +4,7 @@
   "title": "derby01: bots",
   "description": "The computer drives the cars nobody takes (its players are called bots in the code). The host picks one of three levels on the setup screen; bots hit softer than people at every level.",
   "type": "object",
-  "required": ["levels", "unjam", "rest"],
+  "required": ["levels", "unjam"],
   "additionalProperties": false,
   "properties": {
     "levels": {
@@ -14,18 +14,7 @@
       "description": "Easy, normal and hard, in that order (the screens send the level as 0, 1 or 2).",
       "items": {
         "type": "object",
-        "required": [
-          "name",
-          "throttle",
-          "turn",
-          "wobble",
-          "react",
-          "burst",
-          "dmg",
-          "range",
-          "mech",
-          "coolAt"
-        ],
+        "required": ["name", "throttle", "turn", "wobble", "react", "burst", "dmg", "range", "coolAt"],
         "additionalProperties": false,
         "properties": {
           "name": {
@@ -76,12 +65,6 @@
             "maximum": 150,
             "description": "The farthest a bot gunner fires at, in metres."
           },
-          "mech": {
-            "type": "number",
-            "minimum": 0.3,
-            "maximum": 4,
-            "description": "Bot mechanics take this many times a job's bot time (mechanic.json), and bot gunners as long to clear a jam."
-          },
           "coolAt": {
             "type": "number",
             "minimum": 0.3,
@@ -93,11 +76,7 @@
     },
     "unjam": {
       "$ref": "common.schema.json#/$defs/seconds",
-      "description": "Seconds a bot gunner fiddles with a jam (times its level's mech)."
-    },
-    "rest": {
-      "$ref": "common.schema.json#/$defs/seconds",
-      "description": "Seconds a bot mechanic rests between jobs (times its level's mech)."
+      "description": "Seconds a bot gunner fiddles with a jam."
     }
   }
 }

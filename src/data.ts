@@ -28,8 +28,6 @@ import gunsSchema from '../data/guns.schema.json' with { type: 'json' };
 import kits from '../data/kits.json' with { type: 'json' };
 import kitsSchema from '../data/kits.schema.json' with { type: 'json' };
 import layoutSchema from '../data/layout.schema.json' with { type: 'json' };
-import mechanic from '../data/mechanic.json' with { type: 'json' };
-import mechanicSchema from '../data/mechanic.schema.json' with { type: 'json' };
 import physics from '../data/physics.json' with { type: 'json' };
 import physicsSchema from '../data/physics.schema.json' with { type: 'json' };
 import pieces from '../data/pieces.json' with { type: 'json' };
@@ -40,6 +38,8 @@ import prefabs from '../data/prefabs.json' with { type: 'json' };
 import prefabsSchema from '../data/prefabs.schema.json' with { type: 'json' };
 import rounds from '../data/rounds.json' with { type: 'json' };
 import roundsSchema from '../data/rounds.schema.json' with { type: 'json' };
+import systems from '../data/systems.json' with { type: 'json' };
+import systemsSchema from '../data/systems.schema.json' with { type: 'json' };
 import teams from '../data/teams.json' with { type: 'json' };
 import teamsSchema from '../data/teams.schema.json' with { type: 'json' };
 import town from '../data/town.json' with { type: 'json' };
@@ -54,10 +54,10 @@ const BUNDLED = {
   generator,
   guns,
   kits,
-  mechanic,
   physics,
   points,
   rounds,
+  systems,
   teams,
   pieces: pieces as unknown as { pieces: Piece[] },
   prefabs: prefabs as unknown as { prefabs: Prefab[] },
@@ -78,12 +78,12 @@ const SCHEMAS: Record<string, unknown> = {
   'guns.schema.json': gunsSchema,
   'kits.schema.json': kitsSchema,
   'layout.schema.json': layoutSchema,
-  'mechanic.schema.json': mechanicSchema,
   'physics.schema.json': physicsSchema,
   'pieces.schema.json': piecesSchema,
   'points.schema.json': pointsSchema,
   'prefabs.schema.json': prefabsSchema,
   'rounds.schema.json': roundsSchema,
+  'systems.schema.json': systemsSchema,
   'teams.schema.json': teamsSchema,
 };
 const schemaOf = (id: BlockId): string => (id === 'town' ? 'layout.schema.json' : `${id}.schema.json`);

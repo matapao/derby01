@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "controls.schema.json",
   "title": "derby01: controls",
-  "description": "How fast the turrets turn for each kind of controller. Driving and the mechanic's games read the controls directly.",
+  "description": "How fast the turrets turn for each kind of controller. Driving reads the controls directly.",
   "type": "object",
-  "required": ["mouse", "keys", "pad", "flick"],
+  "required": ["mouse", "keys", "pad"],
   "additionalProperties": false,
   "properties": {
     "mouse": {
@@ -58,12 +58,6 @@
           "description": "Stick travel that is ignored."
         }
       }
-    },
-    "flick": {
-      "type": "number",
-      "minimum": 4,
-      "maximum": 80,
-      "description": "Mouse-only players: pixels a quick flick must move to count as a direction press."
     }
   }
 }

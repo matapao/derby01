@@ -45,8 +45,6 @@ export interface BotState {
   wob: THREE.Vector3;
   wobT: number;
   aim: THREE.Vector3;
-  job: { id: string; kind: string; t: number } | null;
-  rest: number;
   prog?: { x: number; z: number; t: number } | null;
   escape?: { x: number; z: number; until: number };
   dropT?: number;
@@ -116,7 +114,6 @@ export interface Car extends VehicleState {
   flames?: THREE.Group[];
   flameT?: number;
   puffT?: number;
-  pouring?: boolean;
   tagTex?: THREE.CanvasTexture | null;
   tagSprite?: THREE.Sprite | null;
   radar: {

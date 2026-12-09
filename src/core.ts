@@ -47,22 +47,18 @@ export const SEATS: {
   { key: 'driver', label: 'Driver', role: 'DRIVER', eye: [0.38, 1.2, 0.08] },
   { key: 'hood', label: 'Rear left · hood gun', role: 'HOOD GUNNER', turret: 'hood' },
   { key: 'trunk', label: 'Rear right · trunk gun', role: 'TRUNK GUNNER', turret: 'trunk' },
-  { key: 'mech', label: 'Mechanic · front seat', role: 'MECHANIC', eye: [-0.38, 1.2, 0.08] },
 ];
-// where they sit: the driver front left, the mechanic front right, and the two gunners in the back,
-// wearing goggles that show them the camera on their turret (the hood one and the trunk one)
+// where they sit: the driver front left, and the two gunners in the back, wearing goggles that show
+// them the camera on their turret (the hood one and the trunk one)
 export const SEAT_INSIDE: [number, number, number][] = [
   [0.4, 1.16, 0.02],
   [0.4, 1.14, -0.85],
   [-0.4, 1.14, -0.85],
-  [-0.4, 1.16, 0.02],
 ];
 export const GUN_SEATS = [1, 2] as const;
 // what the seats are called (data/car.json)
 onData(() =>
-  SEATS.forEach((s, i) =>
-    Object.assign(s, D.car.seats[(['driver', 'hood', 'trunk', 'mechanic'] as const)[i]!]),
-  ),
+  SEATS.forEach((s, i) => Object.assign(s, D.car.seats[(['driver', 'hood', 'trunk'] as const)[i]!])),
 );
 // Turret mounts: position on the car, the direction it faces at rest, and how far it can swing.
 export const TURRETS: Record<

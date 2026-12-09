@@ -1,5 +1,5 @@
 /**
- * The slower state of a car: its systems, spares, bumpers, panels, wheels, kit, radar and glass.
+ * The slower state of a car: its systems, bumpers, panels, wheels, kit, radar and glass.
  * The host sends a car's detail whenever it changes; the other screens bring their car to match,
  * and whatever came off flies off there too (the pieces fly differently on each screen; that's fine).
  * Everything read here comes from another screen, so every field is checked and clamped.
@@ -30,7 +30,6 @@ export interface CarDetail {
     axles: number[];
   };
   power: number;
-  stock: { fuel: number; tyres: number; bumpers: number; glass: number };
   bumpers: { hp: number; on: number }[];
   /** Panels still on, one bit per DETACHABLE name; wheels still on, one bit each; kit parts still on. */
   parts: number;
@@ -64,7 +63,6 @@ export function carDetail(car: Car): CarDetail {
       axles: s.axles.map((a: number) => (a ? 1 : 0)),
     },
     power: round1(car.mods.power),
-    stock: { ...car.stock },
     bumpers: BUMPER_NAMES.map((n: string) => ({
       hp: round1(requireValue(car.bumpers[n]).hp),
       on: bits(requireValue(car.bumpers[n]).pieces.map(Boolean)),
@@ -100,8 +98,7 @@ export function applyDetail(car: Car, raw: unknown): void {
   const sys = obj(d['sys']),
     s = car.sys;
   s.engine = num(sys['engine'], 0, 100, s.engine);
-  // while this screen's mechanic pours, the tank is theirs to show (the host gets the fuel as it goes in)
-  if (!car.pouring) s.fuel = num(sys['fuel'], 0, 100, s.fuel);
+  s.fuel = num(sys['fuel'], 0, 100, s.fuel);
   s.leak = sys['leak'] === true;
   s.fire = int(sys['fire'], 0, 3, 0);
   s.maxHp = num(sys['maxHp'], 0, 100, s.maxHp);
@@ -119,9 +116,6 @@ export function applyDetail(car: Car, raw: unknown): void {
   });
   const off = list(sys['wheelOff'], 4).map((v) => v === true);
   car.mods.power = num(d['power'], 0, 1.5, car.mods.power);
-  const st = obj(d['stock']);
-  for (const k of ['fuel', 'tyres', 'bumpers', 'glass'] as const)
-    car.stock[k] = int(st[k], 0, 99, car.stock[k]);
 
   // bumpers: pieces on or off as the host has them, then hanging as their health says
   list(d['bumpers'], BUMPER_NAMES.length).forEach((v, k) => {
@@ -134,7 +128,7 @@ export function applyDetail(car: Car, raw: unknown): void {
       num(b['hp'], 0, 999, requireValue(car.bumpers[name]).hp),
     );
   });
-  // panels and wheels that came off here too; wheels the mechanic bolted back on
+  // panels and wheels that came off here too; wheels a tyre drop bolted back on
   const parts = int(d['parts'], 0, 0xffff, 0xffff);
   DETACHABLE.forEach((n: string, i: number) => {
     if (!on(parts, i) && car.parts[n]) detachPart(car, n, 1);

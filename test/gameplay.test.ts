@@ -201,20 +201,19 @@ test('a contested round stays open; a draw awards nobody', () => {
   assert.deepEqual(round.teamScores, [0, 0]);
   assert.deepEqual(round.points, [0, 0]);
 });
-test('system creation gives every car separate mutable arrays and spares', () => {
-  const stock = { fuel: 2, tyres: 3, bumpers: 4, glass: 1 };
-  const first = createSystems(80, stock),
-    second = createSystems(80, stock);
+test('system creation gives every car separate mutable arrays', () => {
+  const first = createSystems(80),
+    second = createSystems(80);
   first.sys.tires[0] = 0;
   first.sys.axles[0] = 0;
   first.sys.tireHp[1] = 0;
   first.sys.rim[2] = 0;
   first.sys.wheelOff[3] = true;
-  first.stock.fuel = 0;
+  first.sys.fireT = 5;
   first.mods.power = 0;
-  assert.deepEqual(second, createSystems(80, stock));
-  assert.equal(stock.fuel, 2);
+  assert.deepEqual(second, createSystems(80));
   assert.equal(second.sys.maxHp, 80);
+  assert.equal(second.sys.fireT, 0);
 });
 test('chassis damage respects toughness, remaining health, phase and permanent fatigue', () => {
   const vehicle = { alive: true, hp: 50, sys: { maxHp: 80 } };

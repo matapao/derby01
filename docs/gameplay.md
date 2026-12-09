@@ -23,8 +23,8 @@ join online.
   car a drop would mend nothing on leaves it lying. A fire burns for a few seconds and goes out by itself;
   other damage (engine, axles, the roof radar, chassis) stays until the next round.
 - **Data for everything you tune** (`data/`, listed in `zirbel.build.json`): the town as a layout of
-  pieces, the piece catalogue and prefabs, the kits, the car, guns, damage, points, the car's systems
-  and repairs, supply drops, bots, physics, rounds, controls, team colours and the town generator's recipe.
+  pieces, the piece catalogue and prefabs, the kits, the car, guns, damage, points, the car's systems,
+  supply drops, bots, physics, rounds, controls, team colours and the town generator's recipe.
   Each block has a JSON Schema. Every screen in a space plays the data it was built with; a connection
   that can read a newer revision of it has every screen load that before the next round.
 - **For agents** (`src/agent`): `play.ts` lets an agent drive a car as an ordinary player, `look.ts`
@@ -74,7 +74,6 @@ After `npm run zirbel`, run `node test/live/body-damage.ts <link A> <link B>` fo
 replica scenario. It needs a host that serves `dist/zirbel/derby01` with the net module, and two
 members' links of one space on its command line (`test/live/links.ts`). It checks
 all six loose panels, visible door/hood motion, progressive detachment, turret anchoring, wheel/detail agreement,
-actual replica keyboard tightening, cancelled jobs and championship accounting,
 seat/pause/menu controls, and fresh intact cars after host takeover and restart. Proof images go
 to the reported temporary folder, or `ARTIFACT_DIR` when set. This checks resource bounds and
 cleanup; it does not benchmark frame rate on an older laptop.

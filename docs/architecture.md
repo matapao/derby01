@@ -18,8 +18,8 @@ Portable `src/gameplay/` rules receive state, tuning and effects explicitly, wit
 | Scoring, damage, rounds and systems             | `gameplay/`; `score.ts` and `round.ts` are adapters                                      |
 | Geometry and input state                        | `gameplay/geometry.ts`, `gameplay/input.ts`                                              |
 | HUD and required DOM/context binding            | `hud.ts`, `hud-types.ts`, `browser-dom.ts`                                               |
-| Mechanic jobs, cancellation and typed minigames | `gameplay/mechanic-controller.ts`, `gameplay/minigames.ts`                               |
-| Canvas and effects                              | `minigame-view.ts`, `views.ts`, `paint.ts`, `fx.ts`, `sharedfx.ts`, `radar.ts`           |
+| Car systems and supply drops                    | `systems.ts`, `drops.ts`                                                                 |
+| Canvas and effects                              | `views.ts`, `paint.ts`, `fx.ts`, `sharedfx.ts`, `radar.ts`                               |
 | Audio and devices                               | `audio.ts`, `control.ts`, `touch.ts`                                                     |
 | Session, commands, crew and authority           | `net/context.ts`, `commands.ts`, `crew.ts`, `router.ts`, `session.ts`                    |
 | Agent contracts                                 | `agent/`                                                                                 |
@@ -30,14 +30,12 @@ Portable `src/gameplay/` rules receive state, tuning and effects explicitly, wit
 - Only `main.ts` imports `flow.ts`; lower modules use its bound lifecycle port.
 - Setup data and live cars are distinct. `CarAssembly` stays private; `requireFields` checks attachments before publication.
 - Local humans own cameras, viewports and HUDs. Remote occupants retain peer identity/control timing without those resources.
-- Minigames use exhaustive `type` unions. Rules receive effects/randomness; canvas presentation stays separate.
-- Mechanic cancellation settles a used fuel can before a seat change; unused cans cost nothing. A pour may finish after its task disappears. Flush fuel deltas before the fix request, once.
 - Stop the old network role before publishing/starting another. Replicas accept host state only; stale callbacks cannot revive replaced sessions.
 - `main.ts` binds `ScoreEvent` to `sharedfx.playScoreEvent` before boot. Delivery is synchronous for recording; popups belong in `points-ui.ts`.
 - `D` holds validated tuning. Preserve retained object references; refresh derived values through `onData()`.
 - Fixed-step rules own outcomes. Rendering/audio interpolate without changing them. Shared effects use seeded randomness; audio uses independent randomness.
 - `gameplay/body-damage.ts` owns collision wear and the loose-before-detached transition. Optional bounded car detail replicates all six panel states. `car-panel-motion.ts` caches hinges and moves existing meshes; dents use canonical rest positions and turrets remain chassis-mounted.
-- Panel repair jobs identify the current loosening generation. The host only tightens attached panels after the minimum repair time; stale or detached jobs earn no credit. Successful tightening resets wear and records one mechanic job without restoring chassis health.
+- A panel repair names the loosening generation it is for, so it cannot tighten a panel that came loose again since. The host tightens loose attached panels when a car drives over a bumper drop; that resets their wear without restoring chassis health.
 - Keep `core.ts` world/car axes and seat indices consistent across cameras, physics and codecs. Geometry results never share mutable scratch state.
 - Focus/control loss clears held and one-shot input. Dispose owned resources; preserve shared geometry/materials.
 - Relative asset URLs support versioned mounts. Build before play. Visible front-cover credits describe installed assets; candidates stay separate.
@@ -50,7 +48,7 @@ Node tools and maintained tests inherit every supplemental flag through their ow
 `tsconfig.boundaries.json` retains explicit independent coverage, and `tsconfig.gameplay.json` checks
 portable rules without DOM/Node types. Indexed table selections either retain an optional result or
 reject a missing required value before it can become an invalid render or simulation value.
-Explicit car/HUD/minigame contracts cannot become arbitrary property bags; `test/types/` guards widening.
+Explicit car/HUD contracts cannot become arbitrary property bags; `test/types/` guards widening.
 
 `net/effect-types.ts` derives effect argument tuples. Append-only wire IDs must match codecs;
 the registry rejects duplicate IDs and recording through the wrong function. Invalid/truncated reads never reach presentation.

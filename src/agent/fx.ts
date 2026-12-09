@@ -205,7 +205,7 @@ export function readEffects(r: Reader, max = 512): Effect[] {
   return out;
 }
 
-/** The notes a crew gets on its screens (sharedfx.ts NOTES), by number. */
+/** The notes a crew gets on its screens (sharedfx.ts NOTES), by number; the +1 spares notes are no longer sent. */
 export const NOTES = [
   'RADAR DOWN!',
   '+1 FUEL CAN',

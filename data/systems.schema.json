@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "systems.schema.json",
+  "title": "derby01: car systems",
+  "description": "The car's systems (fuel, fire, tyres, axles): how they wear, burn and break, and what that does to the handling. Nobody repairs them during a round: supply drops mend fuel, tyres, bumpers and glass (drops.json), a fire goes out on its own, and the rest stays broken until the next round.",
+  "type": "object",
+  "required": ["fuel", "fire", "tyres", "broken"],
+  "additionalProperties": false,
+  "properties": {
+    "fuel": {
+      "type": "object",
+      "description": "Fuel used, in % of the tank per second.",
+      "required": ["idle", "throttle", "boost", "leak"],
+      "additionalProperties": false,
+      "properties": {
+        "idle": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "With the engine running."
+        },
+        "throttle": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "More at full throttle (either way)."
+        },
+        "boost": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "More on nitro."
+        },
+        "leak": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "More from a holed tank."
+        }
+      }
+    },
+    "fire": {
+      "type": "object",
+      "description": "Fires: they grow a level at a time (to three), burning the engine and the chassis, and go out on their own.",
+      "required": ["grow", "growLeaking", "out", "engine", "chassis", "fromEngineBelow", "fromEngine"],
+      "additionalProperties": false,
+      "properties": {
+        "grow": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 30,
+          "description": "Seconds before a fire grows a level (there are three)."
+        },
+        "growLeaking": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 30,
+          "description": "The same with a leaking tank."
+        },
+        "out": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 60,
+          "description": "Seconds a fire burns before it goes out on its own. A fresh spark (a leaking tank hit again) starts the count again."
+        },
+        "engine": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Engine damage per second per fire level."
+        },
+        "chassis": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Chassis damage per second per fire level."
+        },
+        "fromEngineBelow": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "An engine below this (in %) can catch fire."
+        },
+        "fromEngine": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5,
+          "description": "Chance per second that a dying engine catches fire (at 0 %)."
+        }
+      }
+    },
+    "tyres": {
+      "type": "object",
+      "description": "Tyre wear (a tyre has 100; at 0 it bursts, and driving on the rim takes the wheel off).",
+      "required": ["slideRear", "slideFront", "rim"],
+      "additionalProperties": false,
+      "properties": {
+        "slideRear": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Wear per second on the rear tyres while sliding."
+        },
+        "slideFront": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Wear per second on the front tyres while sliding."
+        },
+        "rim": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3,
+          "description": "How fast a rim grinds down on a flat, per m/s of speed (a rim has 100)."
+        }
+      }
+    },
+    "broken": {
+      "type": "object",
+      "description": "How broken parts change the driving.",
+      "required": ["lowPower", "flatSpeed", "flatGrip", "rearAxle", "frontAxle", "pull", "wobble"],
+      "additionalProperties": false,
+      "properties": {
+        "lowPower": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Power left with the engine at 1 % (it rises to full at 100 %)."
+        },
+        "flatSpeed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.3,
+          "description": "Top speed lost per flat tyre (a lost wheel counts two)."
+        },
+        "flatGrip": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.3,
+          "description": "Grip lost per flat tyre (a lost wheel counts two)."
+        },
+        "rearAxle": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "description": "Power left with the rear axle broken."
+        },
+        "frontAxle": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "description": "Steering left with the front axle broken."
+        },
+        "pull": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.3,
+          "description": "How hard flats on one side pull the car that way."
+        },
+        "wobble": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.4,
+          "description": "How much a broken front axle shakes the steering."
+        }
+      }
+    }
+  }
+}

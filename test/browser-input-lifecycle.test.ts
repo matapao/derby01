@@ -14,10 +14,8 @@ function heldTouch(): TouchInputState<{ kind: 'pedal' | 'fire' }> {
       [1, { kind: 'pedal' }],
       [2, { kind: 'fire' }],
     ]),
-    presses: new Set(['act', 'seat']),
-    dirs: ['left', 'up'],
+    presses: new Set(['cam', 'seat']),
     look: { dx: 14, dy: -8 },
-    listTap: { x: 30, y: 50 },
     zoomed: true,
   };
 }
@@ -25,9 +23,7 @@ function heldTouch(): TouchInputState<{ kind: 'pedal' | 'fire' }> {
 function assertReleased(state: TouchInputState<{ kind: 'pedal' | 'fire' }>): void {
   assert.equal(state.fingers.size, 0);
   assert.equal(state.presses.size, 0);
-  assert.deepEqual(state.dirs, []);
   assert.deepEqual(state.look, { dx: 0, dy: 0 });
-  assert.equal(state.listTap, null);
   assert.equal(state.zoomed, false);
 }
 

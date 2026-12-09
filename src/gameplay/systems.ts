@@ -1,10 +1,7 @@
-import type { CarSystems, HandlingModifiers, Stock } from './model.ts';
+import type { CarSystems, HandlingModifiers } from './model.ts';
 
-/** Each car owns all mutable arrays and stock. No renderer or mechanic UI is needed to create it. */
-export function createSystems(
-  maxHp: number,
-  stock: Readonly<Stock>,
-): { sys: CarSystems; mods: HandlingModifiers; stock: Stock } {
+/** Each car owns all its mutable arrays. No renderer is needed to create it. */
+export function createSystems(maxHp: number): { sys: CarSystems; mods: HandlingModifiers } {
   return {
     sys: {
       engine: 100,
@@ -21,6 +18,5 @@ export function createSystems(
       axles: [1, 1],
     },
     mods: { power: 1, vmax: 1, grip: 1, steer: 1, bias: 0, wobble: 0 },
-    stock: { ...stock },
   };
 }

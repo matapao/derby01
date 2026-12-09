@@ -97,16 +97,7 @@ import {
 } from './control.ts';
 import { usesMouse } from './device-mode.ts';
 import { Input } from './gameplay/input.ts';
-import {
-  GAMES,
-  TASK_GAME,
-  breakAxle,
-  breakTire,
-  loseWheel,
-  mechTasks,
-  startFire,
-  updateSystems,
-} from './mechanic.ts';
+import { breakAxle, breakTire, loseWheel, startFire, updateSystems } from './systems.ts';
 import { clearDrops, giveDrop, spawnDrop, updateDrops } from './drops.ts';
 import {
   buildHud,
@@ -142,13 +133,13 @@ const SETUP_KEY = 'derby01.setup.v1';
 const B = 'bot';
 const MIN_CARS = 2,
   MAX_CARS = TEAMS.length; // one car per team colour
-// seats: [driver, hood gunner, trunk gunner, mechanic]. One person per car (the driver also controls the turrets).
-const SEAT_NAMES = ['Driver', 'Hood gun', 'Trunk gun', 'Mechanic'];
+// seats: [driver, hood gunner, trunk gunner]. One person per car (the driver also controls the turrets).
+const SEAT_NAMES = ['Driver', 'Hood gun', 'Trunk gun'];
 const SEAT_ORDER = [0]; // one person per car on the setup screen
 const newMapSeed = () => 1 + Math.floor(Math.random() * 99999);
 const isMapSeed = (n: unknown): n is number =>
   Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 99999;
-const newCar = (i: number, seats: string[] = [B, B, B, B]): CarSetup => ({
+const newCar = (i: number, seats: string[] = [B, B, B]): CarSetup => ({
   team: i,
   kit: requireValue(DEFAULT_KITS[i % DEFAULT_KITS.length]),
   seats,
@@ -157,7 +148,7 @@ function defaultSetup(): Setup {
   return {
     botSkill: 1,
     mapSeed: newMapSeed(),
-    cars: Array.from({ length: 4 }, (_, i) => newCar(i, i === 0 ? ['kbm', B, B, B] : undefined)),
+    cars: Array.from({ length: 4 }, (_, i) => newCar(i, i === 0 ? ['kbm', B, B] : undefined)),
   };
 }
 function loadSetup(): Setup | null {
@@ -258,7 +249,6 @@ function sit(slot: string, ci: number, _si = 0) {
   car.seats[0] = slot;
   car.seats[1] = B;
   car.seats[2] = B;
-  car.seats[3] = B;
   if (from && from[0] !== ci && isHumanSlot(there) && there !== slot) {
     requireValue(setup.cars[from[0]]).seats[0] = there;
   }
@@ -876,10 +866,10 @@ function tick(dt: number, draw = true) {
     for (const h of G.remotes) driveRemote(h, dt);
     for (const car of G.cars) {
       const humanInCar = car.occ.some((o) => o?.kind === 'human');
-      for (let s = 0; s < 4; s++) {
+      for (let s = 0; s < car.occ.length; s++) {
         const o = car.occ[s];
         if (o && o.kind === 'bot' && o.bot) {
-          if (s === 2 || s === 3 || (s === 1 && humanInCar)) continue; // (nobody works in the mechanic's seat)
+          if (s === 2 || (s === 1 && humanInCar)) continue;
           (s === 0 ? botDrive : botGun)(o.bot, dt);
         }
       }
@@ -1099,9 +1089,6 @@ function debugHandle() {
     fitNewWindshield,
     dentCar,
     loseWheel,
-    mechTasks,
-    GAMES,
-    TASK_GAME,
     paintHitCar,
     paintBurst,
     spawnDrop,
