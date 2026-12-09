@@ -1,6 +1,5 @@
 import { requireValue } from '../required-fields.ts';
 import { isDropKind } from '../gameplay/supplies.ts';
-import { receiveRoomMusic } from './music-room.ts';
 import { acceptCompetitionSummary, resetCompetition } from '../competition.ts';
 import { gunAt } from '../gameplay/guns.ts';
 import { localDevice } from '../local-device.ts';
@@ -89,7 +88,6 @@ function followDevice(h: Human): void {
 
 /** The most a host's message of each kind can sensibly be; anything bigger is dropped unread. */
 const MAX_BYTES: Readonly<Record<number, number>> = {
-  [MSG.radio]: 8192,
   [MSG.hello]: 16384,
   [MSG.setup]: 16384,
   [MSG.round]: 65536,
@@ -165,9 +163,6 @@ export function replicaMessage(type: number, r: ZN.Reader): void {
     return;
   }
   switch (type) {
-    case MSG.radio:
-      receiveRoomMusic(parseJson(r.text()));
-      return;
     case MSG.snap: {
       const s = readSnapshot(r);
       const z = getSession();

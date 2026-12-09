@@ -20,7 +20,7 @@ See their file comments for the individual commands.
 Keep credentials, local environment files, generated builds and dependency directories out of Git.
 Preserve licences and credits for every third-party asset; include its source, creator, licence
 and modifications when adding one. Sound candidates listed in `assets/audio/selection.json` are
-not installed assets. The withdrawn recording in `assets/audio/radio/today.json` must stay absent.
+not installed assets.
 
 Report bugs with reproduction steps, browser/device details and the expected behavior.
 Use [the security policy](SECURITY.md) for potential vulnerabilities and omit private information

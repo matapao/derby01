@@ -2,7 +2,7 @@
   "name": "derby01",
   "version": "0.1.7",
   "private": true,
-  "description": "A paintball demolition derby in three.js: four cars, four seats in each, bots in the empty ones.",
+  "description": "A paintball demolition derby in three.js: two to eight cars, one driver in each, who also fires the hood gun; the computer drives the cars nobody takes.",
   "license": "MIT",
   "repository": {
     "type": "git",

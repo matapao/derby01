@@ -324,13 +324,13 @@ function playerCard(slot: string): HTMLElement {
   card.className = 'player';
   card.style.setProperty('--team', requireValue(TEAMS[car.team]).ui);
   const devices = online ? [] : [slot, ...freeDevices(slot).filter((d) => d !== slot)];
+  // Counted like everyone else. What they play with is a choice of theirs here, on a page of its own; in a Zirbel host
+  // the host decides it (its phones and gamepads), and the page offers none.
+  const chooser = __ZIRBEL__
+    ? ''
+    : `<select class="dev" aria-label="Plays with">${devices.map((d) => `<option value="${d}"${d === slot ? ' selected' : ''}>${esc(deviceInfo(d)?.label ?? d)}</option>`).join('')}</select>`;
   card.innerHTML = `
-    <div class="who">${
-      online
-        ? `<b>${esc(slotName(slot))}</b>`
-        : // counted like everyone else; what they play with is a choice of theirs here, not what they are called
-          `<b>${esc(seatedName(slot))}</b><select class="dev" aria-label="Plays with">${devices.map((d) => `<option value="${d}"${d === slot ? ' selected' : ''}>${esc(deviceInfo(d)?.label ?? d)}</option>`).join('')}</select>`
-    }</div>
+    <div class="who">${online ? `<b>${esc(slotName(slot))}</b>` : `<b>${esc(seatedName(slot))}</b>${chooser}`}</div>
     <div class="pick cars-pick" role="group" aria-label="Car">${setup.cars.map((c, i) => `<button class="sw${i === ci ? ' on' : ''}" data-car="${i}" style="--c:${requireValue(TEAMS[c.team]).ui}" aria-pressed="${i === ci}" title="${requireValue(TEAMS[c.team]).name}">${i + 1}</button>`).join('')}</div>
     ${online ? '' : '<button class="x" title="Remove this player" aria-label="Remove this player">×</button>'}`;
   card.querySelectorAll<HTMLButtonElement>('button[data-car]').forEach((b) =>
@@ -359,7 +359,8 @@ export function renderSetup() {
   const pl = $('#players');
   pl.replaceChildren(...who.map(playerCard));
   if (!who.length) pl.innerHTML = '<p class="nobody">No players: the CPU plays on its own and you watch.</p>';
-  const free = freeDevices();
+  // (in a Zirbel host its controls bring the players: a gamepad, a phone as one, joins with any button)
+  const free = __ZIRBEL__ ? [] : freeDevices();
   $('#join').innerHTML =
     (free.length
       ? `<span class="label">Add a player</span>${free.map((d) => `<button class="btn small" data-dev="${d}">+ ${esc(deviceInfo(d)?.label ?? d)}</button>`).join('')}`

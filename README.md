@@ -1,6 +1,7 @@
 # derby01
 
-A browser paintball demolition derby. Pick a driver or turrets-and-engine role; bots fill the rest.
+A browser paintball demolition derby. One person drives each car and fires its hood gun; the computer drives
+the cars nobody takes.
 Play locally or join a Zirbel host.
 
 ## Run
@@ -28,7 +29,7 @@ Browser and network scenarios under `test/live/` need a running game; the networ
 ## Docs
 
 - [Architecture](docs/architecture.md): ownership and compatibility contracts.
-- [Gameplay](docs/gameplay.md): controls, seats, radio and round reports.
+- [Gameplay](docs/gameplay.md): controls, sound and round reports.
 - [Shared standard](docs/engineering/STANDARD.md): language and tooling.
 - [Contributing](CONTRIBUTING.md) and [security reports](SECURITY.md).
 
@@ -39,8 +40,8 @@ Car: Bricchi Games, CC BY 4.0 ([source, changes and license](assets/car/LICENSE.
 Fonts: Bungee and Barlow Condensed, SIL OFL 1.1 (`assets/fonts`).
 Audio: fabianofa, CC0; Action Rock Instrumental by Sub_Clair, Pixabay Content License (`assets/audio`).
 Code bundled in `main.js`: three.js, MIT (`assets/three-LICENSE.txt`); fflate in three.js's FBX loader, MIT
-(`assets/fflate-LICENSE.txt`); Zirbel's portable SHA-256, MIT (`assets/zirbel-LICENSE.txt`). The net module
-comes from the host at `/.skalet/net.js` and is not bundled.
+(`assets/fflate-LICENSE.txt`). The net module comes from the host at `/.skalet/net.js` and is not bundled. The game
+requests nothing from other sites.
 
 Derby tracks nothing: no metrics, no high scores, nothing about rounds, scores, players or devices kept or sent.
 Players are counted, P1, P2…, never named.

@@ -3,15 +3,16 @@
   "version": "0.1.7",
   "title": "Derby",
   "back": [
-    "A paintball demolition derby: two to eight cars, each with a driver, two turret gunners and a mechanic.",
+    "A paintball demolition derby: two to eight cars, one person driving each.",
+    "The paintball gun on the hood fires where the car points: steer to aim, ram, drift and shoot the roof radars off.",
     "Phones are the controllers; gamepads, keys, mouse and touch work too.",
     "Up to four play on one screen, split into a view each.",
     "Other screens join the same match online, where the host supports it.",
-    "Bots drive, shoot and repair in every seat nobody takes."
+    "The computer drives the cars nobody takes."
   ],
   "players": {
     "min": 1,
-    "max": 16
+    "max": 8
   },
   "entry": "index.html",
   "runsOn": "Phones, tablets and computers",
@@ -35,13 +36,6 @@
       "artist": "Arjun Barrett",
       "work": "fflate 0.8.2, inside three.js's FBX loader",
       "url": "https://github.com/101arrowz/fflate",
-      "license": "MIT"
-    },
-    {
-      "slot": "Hashing",
-      "artist": "The zirbel authors",
-      "work": "Zirbel's portable SHA-256",
-      "url": "https://github.com/matapao/zirbel",
       "license": "MIT"
     },
     {

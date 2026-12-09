@@ -1,5 +1,4 @@
 import { requireValue } from '../required-fields.ts';
-import { sendRoomMusic } from './music-room.ts';
 import { currentCompetitionSummary, recordCompetitionFuel } from '../competition.ts';
 import { gunAt, isGunSeat } from '../gameplay/guns.ts';
 import { crew, sendCrew, resetCrew } from './crew.ts';
@@ -356,7 +355,6 @@ function sendHello(to: number): void {
     MSG.hello,
     JSON.stringify({ protocol: PROTOCOL, setup: publicSetup(), state: G.state, rev: dataRevision() }),
   );
-  sendRoomMusic(to);
   if (RUNNING.has(G.state)) {
     s.net.send(to, MSG.round, JSON.stringify(roundInfo()));
     for (const car of G.cars) s.net.send(to, MSG.detail, JSON.stringify(carDetail(car)));

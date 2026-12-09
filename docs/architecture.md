@@ -57,15 +57,10 @@ the registry rejects duplicate IDs and recording through the wrong function. Inv
 Rate accounting settles on unknown IDs and exceptions. The reserved explosion cause stays reserved and is rejected.
 The local HTTP server confines reads to its real build root and binds loopback only.
 
-## Music and browser services
+## Sound and browser services
 
-`music-settings.ts` validates preferences; `music-player.ts` owns one voice and object-URL cleanup.
-`music-library.ts` owns bounded transactional local storage. `music-model.ts` accepts reviewed catalog IDs and decoded queues, never arbitrary room audio URLs.
-`net/music-room.ts` shares host choices, without recordings or listener volumes.
-`music-bridge.ts` uses a same-origin, versioned, throttled MessagePort. Hosted storage belongs to Zirbel's trusted player outside the opaque game frame; uploads are hash-verified before commit.
-Standalone storage remains a fallback pending a distributable shared adapter.
-`music-hash.ts` uses Web Crypto or the bundled public Zirbel hash owner on HTTP LAN, where `random-id.ts` makes playlist ids;
-`tools/vendor-hash.ts` preserves that export's source hash/license. `music-ui.ts` renders safe credit text/links.
+`game-soundtrack.ts` plays the bundled soundtrack after a player's gesture. Every sound ships with the game, which
+requests nothing from other sites.
 
 `onboarding.ts` persists its versioned guide only on Skip/Finish.
 `render-quality.ts` owns the quality tiers (pixel budget, shadow map cadence or none, small car parts' shadows, detail

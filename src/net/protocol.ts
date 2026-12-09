@@ -15,7 +15,7 @@ export const MSG = {
   detail: 6,
   fx: 7,
   snap: 8,
-  radio: 9,
+  // 9 was the radio's room music, gone with the radio: not to be used again
   ctrl: 20,
   ask: 21,
 } as const;

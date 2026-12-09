@@ -37,7 +37,7 @@ export async function buildGame(out: string, { zirbel = false, dev = false } = {
     sourcemap: dev ? 'linked' : false,
     legalComments: 'linked', // three.js's licence, in main.js.LEGAL.txt
     external: ['/.skalet/net.js'],
-    define: { __ZIRBEL__: String(zirbel) }, // only the zirbel build looks for a hub (src/net/session.ts)
+    define: { __ZIRBEL__: String(zirbel) }, // only the zirbel build looks for a hub (src/net/session.ts), and leaves the choice of input to the host (src/flow.ts)
     logLevel: 'warning',
   });
   writeFileSync(

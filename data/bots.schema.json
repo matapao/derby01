@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "bots.schema.json",
   "title": "derby01: bots",
-  "description": "The CPU fills every seat nobody takes (its players are called bots in the code). The host picks one of three levels on the setup screen; bots hit softer than people at every level.",
+  "description": "The computer drives the cars nobody takes (its players are called bots in the code). The host picks one of three levels on the setup screen; bots hit softer than people at every level.",
   "type": "object",
   "required": ["levels", "unjam", "rest"],
   "additionalProperties": false,

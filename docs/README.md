@@ -4,7 +4,7 @@
 | --------------------------------- | -------------------------------------------------------------------------------------- | ---------------- |
 | Start playing/developing          | [README](../README.md)                                                                 | 1 min            |
 | Find code ownership and contracts | [Architecture](architecture.md)                                                        | 5 min            |
-| Learn controls, seats and reports | [Gameplay](gameplay.md)                                                                | 4 min            |
+| Learn controls and reports        | [Gameplay](gameplay.md)                                                                | 4 min            |
 | Review the validation measurement | [Performance evidence](validation-performance.md)                                      | 1 min            |
 | Make changes consistently         | [Shared standard](engineering/STANDARD.md), [adoption record](engineering/ADOPTION.md) | Relevant section |
 

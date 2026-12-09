@@ -23,11 +23,11 @@ function preferences() {
   };
 }
 
-test('four distinct seat views explain actual responsibilities, control alternatives and team scoring', () => {
+test('two pages explain driving and the hood gun, with control alternatives and team scoring', () => {
   const roles = onboardingRoles({ damage: 2, wreck: 700, radarHit: 9, radar: 300, win: 400 });
   assert.deepEqual(
     roles.map((role) => role.id),
-    ['driver', 'hood', 'trunk', 'mechanic'],
+    ['drive', 'shoot'],
   );
   for (const role of roles) {
     assert.equal(role.responsibilities.length, 2);
@@ -40,22 +40,23 @@ test('four distinct seat views explain actual responsibilities, control alternat
     ]
       .join(' ')
       .split(/\s+/);
-    assert.ok(words.length <= 155, `${role.id} should remain a quick role overview`);
+    assert.ok(words.length <= 155, `${role.id} should remain a quick overview`);
     assert.ok(role.controls.some((control) => /Gamepad/.test(control.device)));
     assert.ok(role.controls.some((control) => /Touch/.test(control.device)));
+    assert.doesNotMatch(
+      words.join(' '),
+      /gunner|mechanic|seat/i,
+      'one person per car: no other seats to explain',
+    );
   }
   assert.match(roles[0]?.points ?? '', /700/);
   assert.match(roles[0]?.points ?? '', /400/);
   assert.match(roles[1]?.points ?? '', /300/);
   assert.match(roles[1]?.points ?? '', /9/);
-  assert.match(roles[1]?.responsibilities.join(' ') ?? '', /forward-facing/);
-  assert.match(roles[2]?.responsibilities.join(' ') ?? '', /rear-facing/);
-  assert.match(roles[1]?.responsibilities.join(' ') ?? '', /mechanic does not clear/);
-  assert.match(roles[3]?.points ?? '', /do not award team points directly/);
-  assert.match(roles[3]?.points ?? '', /separate Mechanics Championship/);
+  assert.match(roles[1]?.subtitle ?? '', /points where the car points/);
 });
 
-test('walking forward and backward does not mark the tutorial seen; Finish only works on the last seat', () => {
+test('walking forward and backward does not mark the tutorial seen; Finish only works on the last page', () => {
   const storage = preferences();
   const state = createOnboardingState(storage);
   assert.equal(state.start(), true);
@@ -65,12 +66,12 @@ test('walking forward and backward does not mark the tutorial seen; Finish only 
   state.move(1);
   state.move(1);
   state.move(-1);
-  assert.equal(state.index, 1);
+  assert.equal(state.index, 0);
   assert.deepEqual(storage.writes, []);
   state.move(1);
   state.move(1);
   state.move(1);
-  assert.equal(state.index, 3);
+  assert.equal(state.index, 1);
   assert.equal(state.finish(), true);
   assert.equal(state.active, false);
   assert.equal(storage.getItem(ONBOARDING_KEY), ONBOARDING_VERSION);
@@ -200,16 +201,16 @@ test('the modal supports keyboard navigation, focus trapping, Escape skip and fo
   const right = key('ArrowRight');
   dialog.dispatchEvent(right);
   assert.equal(right.defaultPrevented, true);
-  assert.equal(doc.nodes.find((node) => node.tag === 'h2')?.textContent, 'Hood gunner');
+  assert.equal(doc.nodes.find((node) => node.tag === 'h2')?.textContent, 'Hood gun');
   dialog.dispatchEvent(key('ArrowLeft'));
-  assert.equal(doc.nodes.find((node) => node.tag === 'h2')?.textContent, 'Driver');
-  doc.button('Next seat').focus();
+  assert.equal(doc.nodes.find((node) => node.tag === 'h2')?.textContent, 'Drive');
+  doc.button('Next').focus();
   const tab = key('Tab');
   dialog.dispatchEvent(tab);
   assert.equal(tab.defaultPrevented, true);
   assert.equal(doc.activeElement, doc.button('Skip guide'));
   dialog.dispatchEvent(key('Tab', true));
-  assert.equal(doc.activeElement, doc.button('Next seat'));
+  assert.equal(doc.activeElement, doc.button('Next'));
   dialog.dispatchEvent(key('Escape'));
   assert.equal(dialog.open, false);
   assert.equal(doc.activeElement, previous);
@@ -224,12 +225,12 @@ test('the modal supports keyboard navigation, focus trapping, Escape skip and fo
   assert.equal(doc.activeElement, previous);
 });
 
-test('clicking through all four seats finishes once, and teardown does not persist partial progress', () => {
+test('clicking through both pages finishes once, and teardown does not persist partial progress', () => {
   const doc = new FakeDocument();
   const storage = preferences();
   const guide = mountOnboarding(doc as unknown as Document, storage as unknown as Storage);
   guide.start();
-  for (let i = 0; i < 3; i++) doc.button('Next seat').dispatchEvent(new Event('click'));
+  doc.button('Next').dispatchEvent(new Event('click'));
   assert.deepEqual(storage.writes, []);
   doc.button('Ready to play').dispatchEvent(new Event('click'));
   assert.equal(doc.dialog().open, false);
@@ -239,7 +240,7 @@ test('clicking through all four seats finishes once, and teardown does not persi
   const doc2 = new FakeDocument();
   const unfinished = mountOnboarding(doc2 as unknown as Document, fresh as unknown as Storage);
   unfinished.start();
-  doc2.button('Next seat').dispatchEvent(new Event('click'));
+  doc2.button('Next').dispatchEvent(new Event('click'));
   unfinished.destroy();
   assert.deepEqual(fresh.writes, []);
   unfinished.start(true);

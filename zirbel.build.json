@@ -1,11 +1,11 @@
 {
-  "about": "derby01 is a paintball demolition derby: two to eight cars, one per team, four seats in each. The driver drives, two gunners work remote paintball turrets on the hood and the trunk, and the mechanic keeps the car running with quick mini-games. The CPU takes every seat nobody does. Rounds are played in a small town that grows with the cars: a ring road you can lap, an open square, office blocks, a park and a car park. Points come from damage, wrecks, shooting radars off (the headshot), holding slides (burns) and being the last car standing; they add up over a match. One screen hosts the round, the others draw it. Everything you can change is data in data/: the town as a layout of pieces (town), the piece catalogue (pieces) and prefabs, the kits (how each car drives and what it wears), the car, the guns, damage, points, the mechanic's jobs, supply drops, bots, physics, rounds, controls and the town generator's recipe. A new revision of the data is used from the next round, by every screen alike.",
+  "about": "derby01 is a paintball demolition derby: two to eight cars, one per team, one person in each. The driver drives and fires the paintball gun on the hood, which points where the car points: you aim by steering and tilt the gun for range. The computer drives the cars nobody takes. Rounds are played in a small town that grows with the cars: a ring road you can lap, an open square, office blocks, a park and a car park. Points come from damage, wrecks, shooting radars off (the headshot), holding slides (burns) and being the last car standing; they add up over a match. One screen hosts the round, the others draw it. Everything you can change is data in data/: the town as a layout of pieces (town), the piece catalogue (pieces) and prefabs, the kits (how each car drives and what it wears), the car, the guns, damage, points, the car's systems and repairs, supply drops, bots, physics, rounds, controls and the town generator's recipe. A new revision of the data is used from the next round, by every screen alike.",
   "feel": [
-    "Two to eight cars, one per team, four seats each (driver, hood gunner, trunk gunner, mechanic); the CPU fills the empty seats.",
+    "Two to eight cars, one per team, one person in each: the driver, who also fires the hood gun. The computer drives the cars nobody takes.",
     "Paintball, not guns: hits splat in the team's colour, nothing burns or bleeds, and a wrecked car goes off like a party popper.",
     "Arcade handling: kits differ a little and fairly, and what one does better it pays for somewhere else.",
-    "Fat rubber bumpers and dodgem bounces: crashes are fun, the car falls apart bit by bit, and the mechanic can patch most of it.",
-    "Every seat has a job worth doing; a mechanic's job is a mini-game of a few seconds.",
+    "Fat rubber bumpers and dodgem bounces: crashes are fun and the car falls apart bit by bit.",
+    "Driving is aiming: the gun points where the car does, so lining up a shot is a driving skill.",
     "The town is a believable small Nordic town: brick and white offices, rowans, lamp posts, a fjord beyond. No brands, logos or real people's names anywhere.",
     "Rounds last a few minutes and the next starts by itself; points add up over the match.",
     "Short plain words on screen, labels in capitals.",
@@ -229,13 +229,13 @@
     },
     {
       "path": "src/control.ts",
-      "about": "Keyboard, mouse and gamepad input; seat changes; the bots' driving and aiming.",
+      "about": "Keyboard, mouse and gamepad input; the bots' driving and aiming.",
       "editable": true,
       "hooks": ["botDrive(b, dt), botGun(b, dt): what a bot does each frame."]
     },
     {
       "path": "src/touch.ts",
-      "about": "Touch controls for phones and tablets, in every seat: the sticks, pedals and buttons on the screen.",
+      "about": "Touch controls for phones and tablets: the steering, pedals and buttons on the screen.",
       "editable": true
     },
     {

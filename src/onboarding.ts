@@ -1,9 +1,10 @@
 import { D } from './data.ts';
 
 export const ONBOARDING_KEY = 'derby01.onboarding';
-export const ONBOARDING_VERSION = '1';
+export const ONBOARDING_VERSION = '2'; // 2: one person per car, so a page on driving and one on the hood gun
+/** The guide's pages, in order: one person per car, who drives and fires the hood gun. */
 export interface OnboardingRole {
-  id: 'driver' | 'hood' | 'trunk' | 'mechanic';
+  id: 'drive' | 'shoot';
   title: string;
   subtitle: string;
   responsibilities: readonly string[];
@@ -13,26 +14,13 @@ export interface OnboardingRole {
 type GuidePoints = Pick<typeof D.points, 'damage' | 'wreck' | 'radarHit' | 'radar' | 'win'>;
 /** Text uses the current room's scoring values, including rooms with custom tuning. */
 export function onboardingRoles(points: GuidePoints): readonly OnboardingRole[] {
-  const gunControls = [
-    {
-      device: 'Keyboard + mouse',
-      actions: 'Mouse aims · left click fires · right click zooms · 1/2/3 or C switches view.',
-    },
-    {
-      device: 'Split keyboard',
-      actions: 'WASD + Space, or arrows + Enter, to aim and fire · 1/2/3 switches view.',
-    },
-    { device: 'Gamepad', actions: 'Right stick aims · RT fires · LT zooms · directions clear jams.' },
-    { device: 'Touch', actions: 'Drag aims · hold FIRE · tap ZOOM · arrows clear jams.' },
-  ];
-  const gunPoints = `Team points: ${points.damage} per enemy chassis damage · +${points.radarHit} radar hit · +${points.radar} radar destroyed · +${points.wreck} credited wreck.`;
   return [
     {
-      id: 'driver',
-      title: 'Driver',
-      subtitle: 'Choose the fight. Keep the crew moving.',
+      id: 'drive',
+      title: 'Drive',
+      subtitle: 'One car each. You drive it.',
       responsibilities: [
-        'Steer, ram opponents and give your gunners a clear shot. Watch fuel, tyres and fire; collect supply drops for your mechanic.',
+        'Steer, ram opponents and line the car up on a target. Watch fuel, tyres and fire; drive over supply drops to pick them up.',
         'Bank drifts and donuts by ending cleanly; hard crashes lose the burn. Nitro uses extra fuel.',
       ],
       controls: [
@@ -53,57 +41,36 @@ export function onboardingRoles(points: GuidePoints): readonly OnboardingRole[] 
           actions: 'Touch: steer + pedals. Mouse: move steers · left gas · right brake.',
         },
       ],
-      points: `Team points: ${points.damage} per enemy chassis damage · +${points.wreck} credited wreck · clean drifts/donuts earn burn points · +${points.win} round win.`,
+      points: `Team points: +${points.wreck} credited wreck · clean drifts/donuts earn burn points · +${points.win} round win.`,
     },
     {
-      id: 'hood',
-      title: 'Hood gunner',
-      subtitle: 'The forward turret. Find the roof radar.',
+      id: 'shoot',
+      title: 'Hood gun',
+      subtitle: 'It points where the car points.',
       responsibilities: [
-        'Rear-left seat, forward-facing hood turret. Lead moving enemies; hit bodywork for damage or the roof radar for a bonus. Paint obstructs their view.',
-        'Fire short bursts to manage heat. Clear your own jam with the displayed direction sequence; the mechanic does not clear markers.',
-      ],
-      controls: gunControls,
-      points: gunPoints,
-    },
-    {
-      id: 'trunk',
-      title: 'Trunk gunner',
-      subtitle: 'The rear turret. Keep pursuers off the crew.',
-      responsibilities: [
-        'Rear-right seat, rear-facing trunk turret. Cover pursuers while the driver lines up the next move. Target enemy bodywork and roof radars.',
-        'Your own panels can block shots. Fire short bursts; clear your own jam with the displayed direction sequence.',
-      ],
-      controls: gunControls,
-      points: gunPoints,
-    },
-    {
-      id: 'mechanic',
-      title: 'Mechanic',
-      subtitle: 'Front passenger. Keep the car in the round.',
-      responsibilities: [
-        'Prioritize fire, fuel and leaks, then engine, tyres, axles, bumpers, glass, radar and chassis. Follow each dashboard repair game’s prompts.',
-        'Some jobs use spares; ask for supply drops. Cancelling after pouring can still spend the fuel can. Gunners clear their own jams.',
+        'Aim by steering and tilt the gun up or down for range. Hit bodywork for damage or the roof radar for a bonus; paint on a windshield blocks the view.',
+        'Fire in short bursts: a hot gun sprays wider, and an overheated one stops until it cools.',
       ],
       controls: [
         {
           device: 'Keyboard + mouse',
-          actions: 'W/S selects · Space acts · Shift drops · follow each game’s prompts.',
+          actions: 'Left click fires · move the mouse up/down to tilt.',
         },
         {
-          device: 'Arrow keys',
-          actions: 'Up/down selects · Enter acts · right Shift drops · arrows for directions.',
+          device: 'Keys only',
+          actions: 'Space or Enter fires (the handbrake too) · W/S or up/down tilt.',
         },
-        { device: 'Gamepad', actions: 'Stick selects · A acts · B drops · stick/d-pad for directions.' },
+        { device: 'Gamepad', actions: 'RT fires (the gas too) · right stick tilts.' },
         {
           device: 'Touch / mouse only',
-          actions: 'Touch: tap job twice, work screen, DROP cancels. Mouse: wheel, left/right click.',
+          actions: 'Touch: no fire button yet. Mouse: left fires (the gas too).',
         },
       ],
-      points: `Jobs, repairs and fuel earn separate Mechanics Championship points. Repairs do not award team points directly; keep the crew fighting for the +${points.win} round-win bonus.`,
+      points: `Team points: ${points.damage} per enemy chassis damage · +${points.radarHit} radar hit · +${points.radar} radar destroyed.`,
     },
   ];
 }
+const LAST = 1; // the last page's index: onboardingRoles has two
 
 type GuideStorage = Pick<Storage, 'getItem' | 'setItem'>;
 /** Progress stays in memory. Only an explicit Finish or Skip marks this version as seen. */
@@ -124,7 +91,7 @@ export function createOnboardingState(storage?: GuideStorage) {
     return true;
   }
   function move(direction: -1 | 1): void {
-    if (active) index = Math.max(0, Math.min(3, index + direction));
+    if (active) index = Math.max(0, Math.min(LAST, index + direction));
   }
   function close(remember: boolean): void {
     if (!active) return;
@@ -138,7 +105,7 @@ export function createOnboardingState(storage?: GuideStorage) {
     }
   }
   function finish(): boolean {
-    if (!active || index !== 3) return false;
+    if (!active || index !== LAST) return false;
     close(true);
     return true;
   }
@@ -177,7 +144,7 @@ export function mountOnboarding(
   let previousFocus: Element | null = null;
   const dialog = doc.createElement('dialog');
   dialog.className = 'derby-guide';
-  dialog.setAttribute('aria-label', 'Learn the four crew seats');
+  dialog.setAttribute('aria-label', 'Learn to play Derby');
   dialog.setAttribute('aria-modal', 'true');
   const style = doc.createElement('style');
   style.textContent = `
@@ -212,7 +179,7 @@ export function mountOnboarding(
   points.className = 'guide-points';
   const shared = element(
     'p',
-    'Change seat: C / period / Y / SEAT / middle click. Bots fill spare seats. In-game pause: Esc / Start / ❚❚. Esc skips this guide.',
+    'The computer drives the cars nobody takes. In-game pause: Esc / Start / ❚❚. Esc skips this guide.',
   );
   shared.className = 'guide-shared';
   main.append(
@@ -226,12 +193,12 @@ export function mountOnboarding(
     shared,
   );
   const footer = element('footer');
-  const note = element('span', 'Four seats. One crew.');
+  const note = element('span', 'One car each.');
   const actions = element('div');
   actions.className = 'guide-actions';
   const back = element('button', 'Back');
   back.type = 'button';
-  const next = element('button', 'Next seat');
+  const next = element('button', 'Next');
   next.type = 'button';
   next.className = 'guide-next';
   actions.append(back, next);
@@ -242,7 +209,7 @@ export function mountOnboarding(
   function render(): void {
     const role = onboardingRoles(D.points)[state.index];
     if (!role) throw new Error('Missing onboarding role');
-    progress.textContent = `Crew guide · ${state.index + 1} of 4`;
+    progress.textContent = `How to play · ${state.index + 1} of ${LAST + 1}`;
     title.textContent = role.title;
     subtitle.textContent = role.subtitle;
     responsibilities.replaceChildren(...role.responsibilities.map((text) => element('li', text)));
@@ -256,7 +223,7 @@ export function mountOnboarding(
     );
     points.textContent = role.points;
     back.disabled = state.index === 0;
-    next.textContent = state.index === 3 ? 'Ready to play' : 'Next seat';
+    next.textContent = state.index === LAST ? 'Ready to play' : 'Next';
     main.scrollTop = 0;
   }
   function restoreFocus(): void {
@@ -310,7 +277,7 @@ export function mountOnboarding(
     watching = view.requestAnimationFrame(look);
   }
   function advance(): void {
-    if (state.index === 3) {
+    if (state.index === LAST) {
       if (state.finish()) hide();
     } else {
       state.move(1);
@@ -329,7 +296,7 @@ export function mountOnboarding(
     if (event.key === 'Escape') {
       event.preventDefault();
       skipGuide();
-    } else if (event.key === 'ArrowRight' && state.index < 3) {
+    } else if (event.key === 'ArrowRight' && state.index < LAST) {
       event.preventDefault();
       state.move(1);
       render();

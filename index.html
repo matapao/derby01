@@ -1792,9 +1792,8 @@
         <div class="brand">
           <h1>DERBY</h1>
           <p>
-            Paintball demolition derby. One player per car: sit inside, drive with WASD, aim with the mouse,
-            left-click to fire the front paintball marker, and hold right-click to look back through the rear
-            window and fire at pursuers.
+            Paintball demolition derby. One player per car: you drive, and the paintball gun on the hood fires
+            where the car points. Ram, drift and paint the others; the computer drives the cars nobody takes.
           </p>
         </div>
         <section class="cover-credits" aria-labelledby="coverCreditsTitle">
@@ -1843,14 +1842,6 @@
             in its model loader ·
             <a href="assets/fflate-LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT licence</a>.
             Other sound effects are synthesized by the game.
-          </p>
-          <p>
-            Portable hashing:
-            <a href="https://github.com/matapao/zirbel" target="_blank" rel="noopener noreferrer"
-              >Zirbel's SHA-256 — the zirbel authors</a
-            >
-            · <a href="assets/zirbel-LICENSE.txt" target="_blank" rel="noopener noreferrer">MIT licence</a>.
-            Bundled without algorithm changes.
           </p>
           <p>
             Paintball marker:
@@ -1934,10 +1925,9 @@
           <table>
             <tr>
               <td></td>
-              <th scope="col">Driver</th>
-              <th scope="col">Gunners (hood &amp; trunk, from the back seat)</th>
-              <th scope="col">Mechanic</th>
-              <th scope="col">Everyone</th>
+              <th scope="col">Drive</th>
+              <th scope="col">Hood gun (it points where the car points)</th>
+              <th scope="col">Pause</th>
             </tr>
             <tr>
               <th scope="row">Keyboard + Mouse</th>
@@ -1945,18 +1935,8 @@
                 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive · <kbd>Space</kbd> handbrake ·
                 <kbd>Shift</kbd> nitro · <kbd>V</kbd> cockpit / chase cam
               </td>
-              <td>
-                Mouse aim from inside · <kbd>Left click</kbd> fire front marker · Hold
-                <kbd>Right click</kbd> look back &amp; fire rear marker
-              </td>
-              <td>
-                <kbd>W</kbd>/<kbd>S</kbd> pick a job · <kbd>Space</kbd> start · <kbd>Shift</kbd> drop it ·
-                jobs use <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> + <kbd>Space</kbd>
-              </td>
-              <td>
-                <kbd>1</kbd> front turret · <kbd>2</kbd> in car · <kbd>3</kbd> back turret ·
-                <kbd>C</kbd> change seat · <kbd>Esc</kbd> pause
-              </td>
+              <td><kbd>Left click</kbd> fire · move the mouse up / down to tilt the gun</td>
+              <td><kbd>Esc</kbd></td>
             </tr>
             <tr>
               <th scope="row">Keys: WASD</th>
@@ -1964,26 +1944,20 @@
                 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>Space</kbd> handbrake ·
                 <kbd>Shift</kbd> nitro · <kbd>V</kbd> camera
               </td>
-              <td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> aim · <kbd>Space</kbd> fire</td>
-              <td><kbd>W</kbd>/<kbd>S</kbd> pick · <kbd>Space</kbd> start · <kbd>Shift</kbd> drop it</td>
-              <td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>C</kbd> change seat</td>
+              <td><kbd>Space</kbd> fires too · <kbd>W</kbd>/<kbd>S</kbd> tilt the gun</td>
+              <td><kbd>Esc</kbd></td>
             </tr>
             <tr>
               <th scope="row">Keys: Arrows</th>
               <td>Arrows · <kbd>Enter</kbd> handbrake · <kbd>R-Shift</kbd> nitro · <kbd>,</kbd> camera</td>
-              <td>Arrows aim · <kbd>Enter</kbd> fire</td>
-              <td><kbd>↑</kbd>/<kbd>↓</kbd> pick · <kbd>Enter</kbd> start · <kbd>R-Shift</kbd> drop it</td>
-              <td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>.</kbd> change seat</td>
+              <td><kbd>Enter</kbd> fires too · <kbd>↑</kbd>/<kbd>↓</kbd> tilt the gun</td>
+              <td><kbd>Esc</kbd></td>
             </tr>
             <tr>
               <th scope="row">Mouse only</th>
               <td>Move = steer · <kbd>Left</kbd> gas · <kbd>Right</kbd> brake</td>
-              <td>Aim · <kbd>Left</kbd> fire</td>
-              <td>
-                <kbd>Wheel</kbd> pick · <kbd>Left</kbd> start · <kbd>Right</kbd> drop it · flick the mouse for
-                arrows
-              </td>
-              <td><kbd>Middle</kbd> change seat</td>
+              <td><kbd>Left</kbd> fires too · move up / down to tilt the gun</td>
+              <td><kbd>Esc</kbd></td>
             </tr>
             <tr>
               <th scope="row">Gamepad</th>
@@ -1991,9 +1965,8 @@
                 Left stick steer · <kbd>RT</kbd> gas · <kbd>LT</kbd> brake · <kbd>A</kbd> handbrake ·
                 <kbd>X</kbd> nitro · <kbd>B</kbd> camera
               </td>
-              <td>Right stick aim · <kbd>RT</kbd> fire · <kbd>LT</kbd> zoom</td>
-              <td>Stick / d-pad pick · <kbd>A</kbd> start · <kbd>B</kbd> drop it</td>
-              <td><kbd>Y</kbd> change seat · <kbd>Start</kbd> pause</td>
+              <td><kbd>RT</kbd> fires too · right stick tilts the gun</td>
+              <td><kbd>Start</kbd></td>
             </tr>
             <tr>
               <th scope="row">Touch</th>
@@ -2001,23 +1974,15 @@
                 Left thumb steers · <kbd>Gas</kbd> <kbd>Brake</kbd> <kbd>Nitro</kbd>
                 <kbd>Handbrake</kbd> under the right thumb (slide between them) · <kbd>Cam</kbd> camera
               </td>
-              <td>
-                Drag to aim · hold <kbd>Fire</kbd> (slide it to aim too) · <kbd>Zoom</kbd> · jammed: the
-                arrows
-              </td>
-              <td>
-                Tap a job, tap it again to start · then tap, hold, swipe or drag the screen as the job says ·
-                <kbd>✕ Drop</kbd> drop it
-              </td>
-              <td><kbd>Seat</kbd> change seat · <kbd>❚❚</kbd> pause</td>
+              <td>No fire button yet</td>
+              <td><kbd>❚❚</kbd></td>
             </tr>
           </table>
           <div class="about">
             <p>
-              Each car holds at most two players: the driver sits front left, and the other handles the
-              turrets and engine — working the remote paintball markers on the hood (<kbd>1</kbd>) and the
-              trunk lid (<kbd>3</kbd>) or jumping inside the car (<kbd>2</kbd>) to fix the engine and systems
-              on the dash screens, in addition to cycling with <kbd>C</kbd>.
+              One person per car: the driver. The paintball gun on the hood points where the car points, so
+              you aim by steering and tilt the gun up or down for range. The computer drives the cars nobody
+              takes.
             </p>
             <p>
               Every car is built its own way (stock, rally, drift, sport or muscle: pick it next to the car's
@@ -2026,20 +1991,18 @@
               trees break into logs you can shove about.
             </p>
             <p>
-              The markers fire paintballs in an arc (the gun lobs them onto your crosshair) that splat over
-              cars, the ground and the buildings. Paint on the windshield and the turret cameras blocks the
-              view until the wipers clear it. The guns heat up while firing and a hot gun can jam: the gunner
-              clears it by pressing the directions shown. Hits crack the windows, dent the panels and tear the
-              rubber bumpers off.
+              The gun fires paintballs in an arc (it lobs them onto your crosshair) that splat over cars, the
+              ground and the buildings. Paint on the windshield blocks the view until the wipers clear it. The
+              gun heats up while firing: a hot gun sprays wider, and an overheated one stops until it cools,
+              so fire in bursts. Hits crack the windows, dent the panels and tear the rubber bumpers off.
             </p>
             <p>
-              The mechanic fixes what breaks in short games on the job screen, and puts out fires with the
-              extinguisher (aim at the base of the flames, spray in bursts). Supply drops (fuel, spare tyres,
-              bumpers, windscreens) turn up around the town: drive over one to grab it.
+              Supply drops (fuel, spare tyres, bumpers, windscreens) turn up around the town: drive over one
+              to grab it for repairs.
             </p>
             <p>
               A radar spins on every roof and drives the radar screen in the corner. Shoot an enemy's radar
-              off and their screen goes dark until their mechanic fixes it.
+              off and their screen goes dark until the radar is rebuilt.
             </p>
           </div>
           <div class="pads" id="padInfo"></div>
