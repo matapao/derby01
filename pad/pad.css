@@ -81,6 +81,7 @@ button {
 }
 #top,
 #steer,
+#pedals,
 #hand,
 #brake,
 #nitro,
@@ -141,7 +142,8 @@ button {
   transform: rotate(-3deg);
 }
 #cam,
-#pause {
+#pause,
+.edit {
   position: absolute;
   top: 2rem;
   height: 9rem;
@@ -149,6 +151,15 @@ button {
   border-radius: 1.4rem;
   background: #30353c;
   box-shadow: 0 0.8rem 0 #000;
+}
+.edit {
+  left: 17%;
+  width: 18rem;
+  color: #f6f2e7;
+  font:
+    400 4.5rem/1 'Bungee',
+    Impact,
+    sans-serif;
 }
 #cam {
   right: 18%;
@@ -239,11 +250,17 @@ button {
 }
 
 /* The right thumb: hand brake over the brake, nitro over the gas, out at the edge. */
-#hand {
+#pedals {
   left: 51%;
   top: 20%;
-  width: 18%;
-  height: 33%;
+  width: 46%;
+  height: 75%;
+}
+#hand {
+  left: 0;
+  top: 0;
+  width: 39%;
+  height: 44%;
   border: 0.7rem solid #000;
   border-radius: 2rem;
   background: #c8402b;
@@ -272,10 +289,10 @@ button {
   bottom: 12%;
 }
 #nitro {
-  left: 72%;
-  top: 20%;
-  width: 25%;
-  height: 22%;
+  left: 46%;
+  top: 0;
+  width: 54%;
+  height: 29%;
   border: 0.7rem solid #000;
   border-radius: 8rem;
   background: repeating-linear-gradient(90deg, #2f6fd6 0, #2f6fd6 3rem, #2a62bd 3rem, #2a62bd 3.6rem);
@@ -318,16 +335,16 @@ button {
   color: #1b1b1b;
 }
 #brake {
-  left: 51%;
-  top: 58%;
-  width: 18%;
-  height: 37%;
+  left: 0;
+  top: 51%;
+  width: 39%;
+  height: 49%;
 }
 #gas {
-  left: 72%;
-  top: 46%;
-  width: 25%;
-  height: 49%;
+  left: 46%;
+  top: 35%;
+  width: 54%;
+  height: 65%;
 }
 .pedal .fill {
   position: absolute;
@@ -370,6 +387,9 @@ button {
 }
 #nitro.down {
   background: repeating-linear-gradient(90deg, #6ea2ff 0, #6ea2ff 3rem, #2f6fd6 3rem, #2f6fd6 3.6rem);
+}
+#surface {
+  --arrange: #ffc21a;
 }
 #cam.down,
 #pause.down {

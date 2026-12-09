@@ -2,8 +2,10 @@
 // as the same player in the same seat. The left thumb steers anywhere on the left half (where it lands is straight
 // ahead; drag sideways to steer, 'ls.x'); the right thumb works the pedals, GAS ('rt') and BRAKE/REVERSE ('lt'), each
 // harder the lower the thumb sits on it, with the HAND BRAKE ('a') over the brake and NITRO ('x') over the gas, at the
-// edge, away from the steering. CAM is 'b', pause 'start'. Plain ES2017 for old phones: no ?., ?? or object spread.
+// edge, away from the steering. CAM is 'b', pause 'start'. EDIT turns it for the left hand and moves the steering and
+// the pedals (arrange.js). Plain ES2017 for old phones: no ?., ?? or object spread.
 import { controls } from '/.skalet/controls.js';
+import { arrange } from './arrange.js';
 
 const surface = document.getElementById('surface');
 const $ = (id) => document.getElementById(id);
@@ -18,6 +20,9 @@ function lay() {
   surface.style.height = h + 'px';
   surface.classList.toggle('turned', turned);
   document.documentElement.style.fontSize = Math.min(h, w / 1.6) / 100 + 'px';
+  arranged.apply();
+}
+function measure() {
   for (const c of all) c.box = boxOf(c.el);
 }
 /** A screen point on the surface, as it lies. */
@@ -199,6 +204,25 @@ document.addEventListener('mousemove', (e) => move('m', e.clientX, e.clientY));
 document.addEventListener('mouseup', () => up('m'));
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('blur', letGo);
+// Left- or right-handed, and the steering and the pedals where this player's thumbs want them (arrange.js).
+const arranged = arrange({
+  game: 'derby',
+  surface: surface,
+  sections: [$('steer'), $('pedals')],
+  toSurface: onSurface,
+  button: $('top'),
+  buttonClass: 'edit',
+  words: {
+    edit: 'EDIT',
+    left: 'LEFT-HANDED',
+    right: 'RIGHT-HANDED',
+    reset: 'RESET',
+    done: 'DONE',
+    hint: 'Drag the wheel and the pedals to where your thumbs want them',
+  },
+  onEdit: letGo,
+  onLaid: measure,
+});
 addEventListener('resize', lay);
 addEventListener('orientationchange', () => setTimeout(lay, 150));
 lay();

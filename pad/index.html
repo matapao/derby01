@@ -19,29 +19,31 @@
         <button id="cam" data-id="b" type="button">CAM</button>
         <button id="pause" data-id="start" type="button" aria-label="Pause"><i></i><i></i></button>
       </header>
-      <section id="steer" aria-label="Steer: drag left and right">
-        <svg id="wheel" viewBox="-50 -50 100 100" aria-hidden="true">
+      <section id="steer" data-section-name="STEERING" aria-label="Steer: drag left and right">
+        <svg id="wheel" data-fixed viewBox="-50 -50 100 100" aria-hidden="true">
           <circle r="44" class="rim" />
           <circle r="44" class="rim-paint" />
           <path class="spoke" d="M-40 4 L-12 8 L-8 30 L8 30 L12 8 L40 4 L40 -4 L12 -6 L-12 -6 L-40 -4 Z" />
           <circle r="11" class="hub" />
           <path class="mark" d="M-4 -46 h8 v10 h-8 z" />
         </svg>
-        <span id="anchor"></span>
-        <p class="hint">◀ STEER ▶</p>
+        <span id="anchor" data-fixed></span>
+        <p class="hint" data-fixed>◀ STEER ▶</p>
       </section>
-      <button id="hand" data-id="a" type="button">
-        <span class="lever"></span><span class="label">HAND<br />BRAKE</span>
-      </button>
-      <button id="brake" class="pedal" data-id="lt" type="button">
-        <span class="fill"></span><span class="label">BRAKE<small>REVERSE</small></span>
-      </button>
-      <button id="nitro" data-id="x" type="button">
-        <span class="flame"></span><span class="label">NITRO</span>
-      </button>
-      <button id="gas" class="pedal" data-id="rt" type="button">
-        <span class="fill"></span><span class="label">GAS</span>
-      </button>
+      <section id="pedals" data-section-name="PEDALS">
+        <button id="hand" data-id="a" type="button">
+          <span class="lever"></span><span class="label">HAND<br />BRAKE</span>
+        </button>
+        <button id="brake" class="pedal" data-id="lt" type="button">
+          <span class="fill"></span><span class="label">BRAKE<small>REVERSE</small></span>
+        </button>
+        <button id="nitro" data-id="x" type="button">
+          <span class="flame"></span><span class="label">NITRO</span>
+        </button>
+        <button id="gas" class="pedal" data-id="rt" type="button">
+          <span class="fill"></span><span class="label">GAS</span>
+        </button>
+      </section>
       <div id="status" hidden>
         <p id="status-title"></p>
         <p id="status-text"></p>
